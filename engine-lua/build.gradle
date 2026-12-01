@@ -1,0 +1,7 @@
+description = "Sandboxed Lua 5.2 script host. Headless and 2D-safe."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+    implementation "org.luaj:luaj-jse:$luajVersion"
+}
