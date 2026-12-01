@@ -1,0 +1,131 @@
+package io.github.sosgames.engine.console;
+
+import io.github.sosgames.engine.core.DebugVars;
+import io.github.sosgames.engine.core.EngineInfo;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CommandRegistryTest {
+    @AfterEach
+    void clearSharedVars() {
+        DebugVars.shared().clear();
+    }
+
+    @Test
+    void registersAndRunsACommand() {
+        CommandRegistry registry = boot();
+        CommandRegistry.Response response = registry.execute("echo \"hi there\"");
+        assertTrue(response.ok());
+        Json.Obj root = (Json.Obj) Json.parse(response.json());
+        assertTrue(root.bool("ok"));
+        assertEquals("echo", root.str("command"));
+        assertEquals("hi there", root.obj("data").str("text"));
+    }
+
+    @Test
+    void unknownCommandIsJsonError() {
+        CommandRegistry registry = boot();
+        CommandRegistry.Response response = registry.execute("missing");
+        assertFalse(response.ok());
+        Json.Obj root = (Json.Obj) Json.parse(response.json());
+        assertFalse(root.bool("ok"));
+        assertEquals("missing", root.str("command"));
+        assertEquals("unknown command: missing", root.str("error"));
+        assertFalse(root.has("data"));
+    }
+
+    @Test
+    void thrownErrorsAndBadQuotesStayInsideJson() {
+        CommandRegistry registry = boot();
+        Json.Obj boom = (Json.Obj) Json.parse(registry.execute("boom \"bad \\\"quote\\\"\"").json());
+        assertFalse(boom.bool("ok"));
+        assertEquals("bad \"quote\"", boom.str("error"));
+
+        Json.Obj quote = (Json.Obj) Json.parse(registry.execute("echo \"unterminated").json());
+        assertFalse(quote.bool("ok"));
+        assertEquals("unterminated quote", quote.str("error"));
+    }
+
+    @Test
+    void helpListsCommandsAndEngineInfoMatchesTheBuild() {
+        CommandRegistry registry = boot();
+        Json.Obj help = (Json.Obj) Json.parse(registry.execute("help").json());
+        Json.Arr commands = help.obj("data").arr("commands");
+        assertTrue(commands.size() >= 4);
+        assertEquals("boom", ((Json.Obj) commands.get(0)).str("name"));
+
+        Json.Obj info = (Json.Obj) Json.parse(registry.execute("engine.info").json());
+        assertEquals(EngineInfo.name(), info.obj("data").str("name"));
+        assertEquals(EngineInfo.version(), info.obj("data").str("version"));
+        assertEquals("1.14.0", info.obj("data").str("gdx"));
+        assertEquals("jvm-engine", info.obj("data").str("name"));
+        assertEquals("0.1.0", info.obj("data").str("version"));
+    }
+
+    @Test
+    void debugVarsCommandPrintsTheSharedRegistry() {
+        DebugVars.shared().register("fps", () -> "60", null);
+        CommandRegistry registry = boot();
+        Json.Obj data = ((Json.Obj) Json.parse(registry.execute("debug.vars").json())).obj("data");
+        Json.Obj var = (Json.Obj) data.arr("vars").get(0);
+        assertEquals("fps", var.str("name"));
+        assertEquals("60", var.str("value"));
+        assertFalse(var.bool("writable"));
+    }
+
+    @Test
+    void duplicateRegistrationIsRejected() {
+        CommandRegistry registry = new CommandRegistry();
+        registry.register(new EchoCommand());
+        assertThrows(IllegalArgumentException.class, () -> registry.register(new EchoCommand()));
+    }
+
+    private static CommandRegistry boot() {
+        CommandRegistry registry = new CommandRegistry();
+        new BuiltinConsoleModule().register(registry);
+        registry.register(new EchoCommand());
+        registry.register(new BoomCommand());
+        return registry;
+    }
+
+    private static final class EchoCommand implements Command {
+        @Override
+        public String name() {
+            return "echo";
+        }
+
+        @Override
+        public String description() {
+            return "Echo the first argument";
+        }
+
+        @Override
+        public CommandResult execute(List<String> args) {
+            return CommandResult.ok(Json.obj().put("text", args.isEmpty() ? "" : args.get(0)));
+        }
+    }
+
+    private static final class BoomCommand implements Command {
+        @Override
+        public String name() {
+            return "boom";
+        }
+
+        @Override
+        public String description() {
+            return "Throw the first argument";
+        }
+
+        @Override
+        public CommandResult execute(List<String> args) {
+            throw new IllegalStateException(args.get(0));
+        }
+    }
+}

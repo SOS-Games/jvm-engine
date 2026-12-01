@@ -1,0 +1,66 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+allprojects {
+    group = findProperty("group")
+    version = projectVersion
+
+    repositories {
+        mavenCentral()
+    }
+}
+
+subprojects {
+    apply plugin: "java-library"
+    apply plugin: "maven-publish"
+    apply plugin: "eclipse"
+    apply plugin: "idea"
+
+    java.sourceCompatibility = 21
+    java.targetCompatibility = 21
+    java.withSourcesJar()
+
+    tasks.withType(JavaCompile).configureEach {
+        options.incremental = true
+        options.encoding = "UTF-8"
+        options.release = 21
+    }
+
+    dependencies {
+        testImplementation "org.junit.jupiter:junit-jupiter:$junitVersion"
+        testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    }
+
+    tasks.named("test") {
+        useJUnitPlatform()
+    }
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                from components.java
+                artifactId = project.name
+                pom {
+                    name = project.name
+                    description = project.description
+                    url = "https://github.com/SOS-Games/jvm-engine"
+                    licenses {
+                        license {
+                            name = "GNU General Public License v3.0"
+                            url = "https://www.gnu.org/licenses/gpl-3.0.html"
+                        }
+                    }
+                    scm {
+                        url = "https://github.com/SOS-Games/jvm-engine"
+                        connection = "scm:git:https://github.com/SOS-Games/jvm-engine.git"
+                        developerConnection = "scm:git:git@github.com:SOS-Games/jvm-engine.git"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+description = "Headless GL descriptions: targets, shader variants, state cache, GPU timers."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+}

@@ -1,0 +1,7 @@
+description = "Flat render lists and a data-driven render-pass pipeline."
+
+dependencies {
+    api project(":engine-gl")
+    api project(":engine-core")
+    api project(":engine-console")
+}
