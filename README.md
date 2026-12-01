@@ -12,10 +12,11 @@ Shared GPLv3 Java engine for SOS-Games. Java 21, Gradle 9.3.1, libGDX 1.14.0.
 | `engine-console` | core | yes | Command registry, JSON results, headless CLI |
 | `engine-ecs` | core, console | yes | ECS beside an existing scene graph |
 | `engine-lua` | core, console | yes | Sandboxed Lua 5.2 scripts |
+| `engine-mod` | lua, core, console | yes | Layered VFS, mod load order, Lua entry scripts |
 | `engine-gl` | core, console | no | Render targets, shader variants, state cache, GPU timers |
 | `engine-3d` | gl, core, console | no | Flat render list and ordered render passes |
 
-Planned modules (`engine-ui`, `engine-ai`, `engine-procgen`, `engine-physics`, `engine-toon`, `engine-editor`, `engine-mod`) are specified in [docs/architecture.md](docs/architecture.md). They are not subprojects yet.
+Planned modules (`engine-ui`, `engine-ai`, `engine-procgen`, `engine-physics`, `engine-toon`, `engine-editor`) are specified in [docs/architecture.md](docs/architecture.md). They are not subprojects yet.
 
 ## Composite build
 
@@ -32,6 +33,7 @@ dependencies {
     implementation "com.github.SOS-Games.jvm-engine:engine-console:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-ecs:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-lua:0.1.0"
+    implementation "com.github.SOS-Games.jvm-engine:engine-mod:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-gl:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-3d:0.1.0"
 }
@@ -48,11 +50,12 @@ Gradle substitutes those coordinates with the included build. `maven-publish` is
 ./gradlew :engine-console:run --args="engine.info"
 ```
 
-`run` adds the other starter modules to the classpath, so `ecs.stats`, `lua.stats`, `lua.scripts`, `lua.eval`, `gl.timers`, and `render.passes` answer too. Each command prints one JSON object and exits.
+`run` adds the other starter modules to the classpath, so `ecs.stats`, `lua.stats`, `lua.scripts`, `lua.eval`, `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate`, `gl.timers`, and `render.passes` answer too. Each command prints one JSON object and exits.
 
 ```bash
 ./gradlew :engine-console:run --args="lua.stats"
 ./gradlew :engine-console:run --args="lua.eval return 1+1"
+./gradlew :engine-console:run --args="mod.list"
 ```
 
 License: GNU GPL v3. See [LICENSE](LICENSE).

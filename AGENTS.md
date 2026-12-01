@@ -7,7 +7,7 @@ Rules for coding agents in **jvm-engine**.
 Docs are written for coding agents. When a change alters behavior a doc describes, update that doc in the same commit.
 
 - Map and dependency rules: [docs/architecture.md](docs/architecture.md)
-- Modules: [docs/engine-core.md](docs/engine-core.md), [docs/engine-console.md](docs/engine-console.md), [docs/engine-ecs.md](docs/engine-ecs.md), [docs/engine-lua.md](docs/engine-lua.md), [docs/engine-gl.md](docs/engine-gl.md), [docs/engine-3d.md](docs/engine-3d.md)
+- Modules: [docs/engine-core.md](docs/engine-core.md), [docs/engine-console.md](docs/engine-console.md), [docs/engine-ecs.md](docs/engine-ecs.md), [docs/engine-lua.md](docs/engine-lua.md), [docs/engine-mod.md](docs/engine-mod.md), [docs/engine-gl.md](docs/engine-gl.md), [docs/engine-3d.md](docs/engine-3d.md)
 
 ## Modules
 
@@ -20,6 +20,7 @@ These modules are 2D-safe. They must never depend on `engine-gl`, `engine-3d`, o
 - `engine-ui`
 - `engine-ai`
 - `engine-lua`
+- `engine-mod`
 - `engine-procgen`
 
 `engine-mod` stays on core + `engine-lua`. `engine-editor` stays on `engine-ui`. Do not add a GL, 3D, or physics dependency to either. `engine-physics` depends on core, not on a renderer. `engine-toon` is the module that sits on `engine-3d`. The realistic renderer stays in `jvm-mw`.

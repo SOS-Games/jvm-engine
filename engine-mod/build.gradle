@@ -1,0 +1,7 @@
+description = "Layered virtual file system and headless mod loading."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+    api project(":engine-lua")
+}

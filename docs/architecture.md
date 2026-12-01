@@ -24,6 +24,7 @@ engine-core
 engine-console → engine-core
 engine-ecs     → engine-core, engine-console
 engine-lua     → engine-core, engine-console
+engine-mod     → engine-lua, engine-core, engine-console
 engine-gl      → engine-core, engine-console
 engine-3d      → engine-gl, engine-core, engine-console
 ```
@@ -34,10 +35,11 @@ engine-3d      → engine-gl, engine-core, engine-console
 | `engine-console` | yes | `help`, `engine.info`, `debug.vars` | Registry, JSON, headless CLI |
 | `engine-ecs` | yes | `ecs.stats` | ECS world beside a scene graph |
 | `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
+| `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
 | `engine-gl` | no | `gl.timers` | Targets, shader-variant preprocessor, state cache, GPU timer ring |
 | `engine-3d` | no | `render.passes` | Flat render list, pass filter/sort, ordered passes |
 
-`cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.
+`cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, `engine-mod`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.
 
 ## Planned modules
 
@@ -51,7 +53,6 @@ Not subprojects yet. Boundaries if you add one:
 | `engine-physics` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-toon` | Simulation only. Headless. A game copies transforms out. Not 2D-safe: 2D modules do not depend on it. |
 | `engine-toon` | `engine-3d` (and its transitive modules) | `engine-physics`, `engine-ui` | Toon shading on the 3D pass pipeline. Shader variants go through `engine-gl`. Not the realistic renderer. |
 | `engine-editor` | `engine-ui`, `engine-console`, `engine-core` | `engine-gl`, `engine-3d`, `engine-physics` | Editor shell. A 3D viewport stays in the game that already wires `engine-3d`. |
-| `engine-mod` | `engine-core`, `engine-console`, `engine-lua` | `engine-gl`, `engine-3d`, `engine-physics` | Mod load and script entry. Content packs stay in the game repo. |
 
 ```
                     engine-editor
@@ -73,6 +74,6 @@ engine-toon → engine-3d → engine-gl → engine-core
                   └─ engine-console
 ```
 
-`engine-lua` in the diagram is already a subproject. The other names there are still planned.
+`engine-lua` and `engine-mod` in the diagram are already subprojects. The other names there are still planned. See [engine-mod.md](engine-mod.md) for VFS layering and how `jvm-mw` plugs in a `.bsa` source.
 
 `jvm-mw` links the realistic renderer beside `engine-3d`. `jvm-dungeon-crawler` and the toon tank game do the same, with the tank game taking `engine-toon` once that module exists.
