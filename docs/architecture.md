@@ -23,6 +23,7 @@ These subprojects exist.
 engine-core
 engine-console → engine-core
 engine-ecs     → engine-core, engine-console
+engine-lua     → engine-core, engine-console
 engine-gl      → engine-core, engine-console
 engine-3d      → engine-gl, engine-core, engine-console
 ```
@@ -32,10 +33,11 @@ engine-3d      → engine-gl, engine-core, engine-console
 | `engine-core` | yes | none (no console dependency) | Build info, fixed timestep, section profiler, debug vars |
 | `engine-console` | yes | `help`, `engine.info`, `debug.vars` | Registry, JSON, headless CLI |
 | `engine-ecs` | yes | `ecs.stats` | ECS world beside a scene graph |
+| `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-gl` | no | `gl.timers` | Targets, shader-variant preprocessor, state cache, GPU timer ring |
 | `engine-3d` | no | `render.passes` | Flat render list, pass filter/sort, ordered passes |
 
-`cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.
+`cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.
 
 ## Planned modules
 
@@ -45,7 +47,6 @@ Not subprojects yet. Boundaries if you add one:
 | --- | --- | --- | --- |
 | `engine-ui` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-physics` | 2D widget tree. libGDX Scene2D is allowed. No renderer module. |
 | `engine-ai` | `engine-core`, `engine-console`, `engine-ecs` | `engine-gl`, `engine-3d`, `engine-physics` | 2D/3D-agnostic decisions. Reads ECS or plain data. Does not know about meshes or cameras. |
-| `engine-lua` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-physics` | Script host. 2D-safe. Games bind their own natives. |
 | `engine-procgen` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-physics` | Deterministic seeded data. Same seed, same output. No clock, no unseeded `Random`. Output is data, not draw calls. |
 | `engine-physics` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-toon` | Simulation only. Headless. A game copies transforms out. Not 2D-safe: 2D modules do not depend on it. |
 | `engine-toon` | `engine-3d` (and its transitive modules) | `engine-physics`, `engine-ui` | Toon shading on the 3D pass pipeline. Shader variants go through `engine-gl`. Not the realistic renderer. |
@@ -71,5 +72,7 @@ engine-toon → engine-3d → engine-gl → engine-core
                   |            |
                   └─ engine-console
 ```
+
+`engine-lua` in the diagram is already a subproject. The other names there are still planned.
 
 `jvm-mw` links the realistic renderer beside `engine-3d`. `jvm-dungeon-crawler` and the toon tank game do the same, with the tank game taking `engine-toon` once that module exists.

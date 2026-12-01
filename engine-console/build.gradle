@@ -14,7 +14,12 @@ dependencies {
 
 // Compile stays free of the other modules. The CLI run task loads them so
 // ServiceLoader can see their commands. They already depend on this project.
-def starterPeers = [project(":engine-ecs"), project(":engine-gl"), project(":engine-3d")]
+def starterPeers = [
+        project(":engine-ecs"),
+        project(":engine-lua"),
+        project(":engine-gl"),
+        project(":engine-3d")
+]
 
 tasks.named("run", JavaExec) {
     dependsOn starterPeers.collect { it.tasks.named("classes") }
