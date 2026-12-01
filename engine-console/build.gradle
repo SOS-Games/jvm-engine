@@ -1,0 +1,24 @@
+plugins {
+    id "application"
+}
+
+description = "Shared JSON command registry and the headless console runner."
+
+application {
+    mainClass = "io.github.sosgames.engine.console.HeadlessCli"
+}
+
+dependencies {
+    api project(":engine-core")
+}
+
+// Compile stays free of the other modules. The CLI run task loads them so
+// ServiceLoader can see their commands. They already depend on this project.
+def starterPeers = [project(":engine-ecs"), project(":engine-gl"), project(":engine-3d")]
+
+tasks.named("run", JavaExec) {
+    dependsOn starterPeers.collect { it.tasks.named("classes") }
+    starterPeers.each { peer ->
+        classpath += peer.sourceSets.main.runtimeClasspath
+    }
+}

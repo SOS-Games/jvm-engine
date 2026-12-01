@@ -1,0 +1,6 @@
+description = "Optional ECS world for games that still keep a scene graph."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+}

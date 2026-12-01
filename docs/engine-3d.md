@@ -1,0 +1,23 @@
+# engine-3d
+
+Package `io.github.sosgames.engine.threed`. Depends on `engine-gl`, `engine-core`, and `engine-console`. Not 2D-safe.
+
+## Types
+
+- `RenderSubmitter` — one method, `submit(mesh, material, shader, sortKey, depth)`. A scene-graph walker or an ECS system can implement a filler that writes here. This module does not depend on `engine-ecs`.
+- `FlatRenderList` — SoA arrays (`mesh`, `material`, `shader`, `sortKey`, `depth`). `ensureCapacity` grows them. `submit` does not allocate once the capacity is enough. `clear` keeps the arrays.
+- `PassFilter` / `PassFilters` — accept or reject one item. `sortKey`, `shader`, `and`, `all`.
+- `RenderOrdering` / `Orderings` — `SORT_KEY` (key, then front-to-back depth, then submit index), `FRONT_TO_BACK`, `BACK_TO_FRONT`.
+- `RenderPass` — name, target name, shader name, material id (`-1` if unset), filter, ordering, and copied 16-float view and projection matrices.
+- `RenderPipeline` — ordered list of passes. `select` writes matching item indices, sorted, into a caller buffer that must be at least `list.size()` long. `execute` runs passes in order into caller `items` and `passIds` buffers and reuses an internal scratch array grown to the list size.
+- `RenderProbe` — pipeline the console reads. Not the pipeline singleton; games bind the one they run.
+
+## Commands
+
+`render.passes` → `{bound, count, passes: [{order, name, target, shader, material}]}`. Order is pipeline order. Matrices stay on the pass object and are not inlined into JSON.
+
+## Hot path
+
+Fill the list, then `execute`, with buffers retained on the renderer. Do not allocate a pass list or a JSON dump per frame. `toJson` is for the console only.
+
+Sorting is an insertion sort over an index buffer. Item storage stays in submit order so other passes can filter the same frame.

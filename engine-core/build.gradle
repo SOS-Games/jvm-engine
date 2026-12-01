@@ -1,0 +1,9 @@
+description = "Version info, fixed timestep, profiler, and debug-var registry."
+
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+}
+
+tasks.named("processResources") {
+    expand(engineName: rootProject.name, engineVersion: project.version.toString())
+}

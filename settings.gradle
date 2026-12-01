@@ -1,0 +1,11 @@
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+rootProject.name = "jvm-engine"
+
+include "engine-core"
+include "engine-console"
+include "engine-ecs"
+include "engine-gl"
+include "engine-3d"
