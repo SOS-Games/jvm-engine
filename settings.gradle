@@ -11,3 +11,15 @@ include "engine-lua"
 include "engine-mod"
 include "engine-gl"
 include "engine-3d"
+
+// Sibling checkout of SOS-Games/ashley-fork, next to this repo. When it is absent
+// (CI, cloud), engine-ecs resolves the JitPack pin instead.
+def ashleyForkDir = file("../ashley-fork")
+if (ashleyForkDir.isDirectory()) {
+    includeBuild(ashleyForkDir) {
+        dependencySubstitution {
+            substitute(module("com.github.SOS-Games:ashley-fork")).using(project(":"))
+            substitute(module("io.github.sosgames:ashley")).using(project(":"))
+        }
+    }
+}

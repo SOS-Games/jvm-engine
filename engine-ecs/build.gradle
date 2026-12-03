@@ -1,6 +1,16 @@
-description = "Optional ECS world for games that still keep a scene graph."
+description = "Ashley ECS beside an existing scene graph. Headless and 2D-safe."
+
+repositories {
+    maven {
+        url = "https://jitpack.io"
+        content {
+            includeGroup "com.github.SOS-Games"
+        }
+    }
+}
 
 dependencies {
     api project(":engine-core")
     api project(":engine-console")
+    api "com.github.SOS-Games:ashley-fork:$ashleyFork"
 }
