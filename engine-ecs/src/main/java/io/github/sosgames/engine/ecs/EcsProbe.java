@@ -1,17 +1,24 @@
 package io.github.sosgames.engine.ecs;
 
-/** World the {@code ecs.stats} command reads. Games bind the world under inspection. */
+import com.badlogic.ashley.core.Engine;
+
+/** Ashley {@link Engine} the console reads. Games bind the engine under inspection. */
 public final class EcsProbe {
-    private static volatile EcsView world;
+    private static volatile Engine engine;
 
     private EcsProbe() {
     }
 
-    public static void bind(EcsView world) {
-        EcsProbe.world = world;
+    public static void bind(Engine engine) {
+        EcsProbe.engine = engine;
     }
 
-    public static EcsView world() {
-        return world;
+    public static Engine engine() {
+        return engine;
+    }
+
+    public static EcsView view() {
+        Engine current = engine;
+        return current == null ? null : EcsView.of(current);
     }
 }

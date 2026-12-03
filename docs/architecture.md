@@ -12,7 +12,7 @@ The realistic renderer stays in `jvm-mw`. It consumes `engine-gl` and `engine-3d
 - Every module except `engine-core` depends on `engine-console` and registers commands there.
 - 2D-safe modules never depend on `engine-gl`, `engine-3d`, or `engine-physics`.
 - `engine-3d` depends on `engine-gl`. `engine-gl` does not depend on `engine-3d`.
-- `engine-ecs` does not depend on `engine-3d`. A game fills the flat render list from a scene graph or from ECS. The list does not care which.
+- `engine-ecs` depends on `engine-core`, `engine-console`, and [ashley](https://github.com/SOS-Games/ashley) (Apache-2.0). It does not depend on `engine-gl`, `engine-3d`, or `engine-physics`. A game fills the flat render list from a scene graph or from ECS. The list does not care which.
 - Hot paths stay allocation-free. See the module docs for which types are frame-safe.
 
 ## Starter slice
@@ -22,18 +22,20 @@ These subprojects exist.
 ```
 engine-core
 engine-console → engine-core
-engine-ecs     → engine-core, engine-console
+engine-ecs     → engine-core, engine-console, ashley
 engine-lua     → engine-core, engine-console
 engine-mod     → engine-lua, engine-core, engine-console
 engine-gl      → engine-core, engine-console
 engine-3d      → engine-gl, engine-core, engine-console
 ```
 
+`ashley` is not a module. It is the Apache-2.0 fork [SOS-Games/ashley](https://github.com/SOS-Games/ashley) (`com.github.SOS-Games:ashley`, pinned `sos` commit, JitPack). A sibling `../ashley` checkout replaces that pin; `../ashley-fork` is used only when `../ashley` is absent. See [engine-ecs.md](engine-ecs.md). The jar carries Ashley's `LICENSE` and `NOTICE` (Stefan Bachmann and contributors).
+
 | Module | 2D-safe | Commands | Role |
 | --- | --- | --- | --- |
 | `engine-core` | yes | none (no console dependency) | Build info, fixed timestep, section profiler, debug vars |
 | `engine-console` | yes | `help`, `engine.info`, `debug.vars` | Registry, JSON, headless CLI |
-| `engine-ecs` | yes | `ecs.stats` | ECS world beside a scene graph |
+| `engine-ecs` | yes | `ecs.stats`, `ecs.systems`, `ecs.entities` | Ashley ECS beside a scene graph |
 | `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
 | `engine-gl` | no | `gl.timers` | Targets, shader-variant preprocessor, state cache, GPU timer ring |
