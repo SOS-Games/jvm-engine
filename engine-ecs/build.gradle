@@ -12,5 +12,5 @@ repositories {
 dependencies {
     api project(":engine-core")
     api project(":engine-console")
-    api "com.github.SOS-Games:ashley-fork:$ashleyFork"
+    api "com.github.SOS-Games:ashley:$ashleyCommit"
 }

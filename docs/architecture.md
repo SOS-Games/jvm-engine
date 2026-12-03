@@ -12,7 +12,7 @@ The realistic renderer stays in `jvm-mw`. It consumes `engine-gl` and `engine-3d
 - Every module except `engine-core` depends on `engine-console` and registers commands there.
 - 2D-safe modules never depend on `engine-gl`, `engine-3d`, or `engine-physics`.
 - `engine-3d` depends on `engine-gl`. `engine-gl` does not depend on `engine-3d`.
-- `engine-ecs` depends on `engine-core`, `engine-console`, and [ashley-fork](https://github.com/SOS-Games/ashley-fork) (Apache-2.0). It does not depend on `engine-gl`, `engine-3d`, or `engine-physics`. A game fills the flat render list from a scene graph or from ECS. The list does not care which.
+- `engine-ecs` depends on `engine-core`, `engine-console`, and [ashley](https://github.com/SOS-Games/ashley) (Apache-2.0). It does not depend on `engine-gl`, `engine-3d`, or `engine-physics`. A game fills the flat render list from a scene graph or from ECS. The list does not care which.
 - Hot paths stay allocation-free. See the module docs for which types are frame-safe.
 
 ## Starter slice
@@ -22,14 +22,14 @@ These subprojects exist.
 ```
 engine-core
 engine-console → engine-core
-engine-ecs     → engine-core, engine-console, ashley-fork
+engine-ecs     → engine-core, engine-console, ashley
 engine-lua     → engine-core, engine-console
 engine-mod     → engine-lua, engine-core, engine-console
 engine-gl      → engine-core, engine-console
 engine-3d      → engine-gl, engine-core, engine-console
 ```
 
-`ashley-fork` is not a module. It is the Apache-2.0 Ashley 1.7.4 fork (`com.github.SOS-Games:ashley-fork`, pinned commit, JitPack). A sibling `../ashley-fork` checkout replaces that pin. See [engine-ecs.md](engine-ecs.md). The jar carries Ashley's `LICENSE` and `NOTICE` (Stefan Bachmann and contributors).
+`ashley` is not a module. It is the Apache-2.0 fork [SOS-Games/ashley](https://github.com/SOS-Games/ashley) (`com.github.SOS-Games:ashley`, pinned `sos` commit, JitPack). A sibling `../ashley` checkout replaces that pin; `../ashley-fork` is used only when `../ashley` is absent. See [engine-ecs.md](engine-ecs.md). The jar carries Ashley's `LICENSE` and `NOTICE` (Stefan Bachmann and contributors).
 
 | Module | 2D-safe | Commands | Role |
 | --- | --- | --- | --- |

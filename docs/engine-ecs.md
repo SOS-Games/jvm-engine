@@ -1,25 +1,31 @@
 # engine-ecs
 
-Package `io.github.sosgames.engine.ecs`. 2D-safe. Depends on `engine-core`, `engine-console`, and [ashley-fork](https://github.com/SOS-Games/ashley-fork). No dependency on `engine-gl`, `engine-3d`, or `engine-physics`.
+Package `io.github.sosgames.engine.ecs`. 2D-safe. Depends on `engine-core`, `engine-console`, and [ashley](https://github.com/SOS-Games/ashley). No dependency on `engine-gl`, `engine-3d`, or `engine-physics`.
 
-ashley-fork is Apache-2.0. It is Ashley 1.7.4 by Stefan Bachmann and the contributors listed in that repo's `AUTHORS`, plus the SOS-Games changes in its `CHANGES.md`. The jar ships Ashley's `LICENSE` and `NOTICE` under `META-INF/`. Apache-2.0 can be linked from this GPLv3 build. Do not also depend on `com.badlogicgames.ashley:ashley`. That jar has no generational refs and keeps one system per class.
+`SOS-Games/ashley` is the Apache-2.0 fork of libgdx/ashley (branch `sos`). It is Ashley 1.7.4 by Stefan Bachmann and the contributors listed in that repo's `AUTHORS`, plus the SOS-Games changes in its `CHANGES.md`: generational entity refs, index-ordered iteration, and multiple systems per class. The jar ships Ashley's `LICENSE` and `NOTICE` under `META-INF/`. Apache-2.0 can be linked from this GPLv3 build. Do not also depend on `com.badlogicgames.ashley:ashley`. That jar has no generational refs and keeps one system per class.
 
 ## Dependency
 
-Pinned JitPack coordinate (main commit `262b3ed3212db7d695191c8405e2ccf845035bc4`, no tags on the fork yet):
+Pinned JitPack coordinate (`sos` commit `2cf3ca91514f1a052d5439ba1d0e7403a94a77dd`):
 
 ```
-com.github.SOS-Games:ashley-fork:262b3ed3212db7d695191c8405e2ccf845035bc4
+com.github.SOS-Games:ashley:2cf3ca91514f1a052d5439ba1d0e7403a94a77dd
 ```
 
-`ashleyFork` in `gradle.properties` is that commit. `engine-ecs` depends on it as `api` and resolves it from `https://jitpack.io`, limited to group `com.github.SOS-Games`. libGDX core `1.14.0` arrives transitively from the fork and from `engine-core`. It does not need an OpenGL context.
+`ashleyCommit` in `gradle.properties` is that commit. `engine-ecs` depends on it as `api` and resolves it from `https://jitpack.io`, limited to group `com.github.SOS-Games`. libGDX core `1.14.0` arrives transitively from the fork and from `engine-core`. It does not need an OpenGL context.
 
-`settings.gradle` checks `file("../ashley-fork").isDirectory()`. When that sibling checkout exists, it `includeBuild`s the fork and substitutes both coordinates with `project(":")`:
+`settings.gradle` prefers a sibling checkout of this fork, then the older repo, and otherwise leaves the pin alone:
 
-- `com.github.SOS-Games:ashley-fork` (any version, including the JitPack pin)
+1. `file("../ashley").isDirectory()` — `includeBuild` `SOS-Games/ashley`.
+2. Otherwise `file("../ashley-fork").isDirectory()` — `includeBuild` the older checkout.
+3. Otherwise JitPack. CI and the cloud VM take this path.
+
+Either included build substitutes both coordinates with `project(":")`:
+
+- `com.github.SOS-Games:ashley` (any version, including the JitPack pin)
 - `io.github.sosgames:ashley` (the fork's own publication, `1.7.4-sos.1`)
 
-Gradle then compiles the sibling. CI and the cloud VM have no sibling, so they use the pin. The included build is the fork repo root (`rootProject.name = 'ashley'`).
+The included build is the repo root (`rootProject.name = 'ashley'`). Gradle compiles that root project's `src/main/java`, which is the API this module calls.
 
 ## Games
 
@@ -50,7 +56,7 @@ Fork behavior games can rely on:
 
 A game can keep its scene graph and create entities only for the systems that need them. Nothing in this package draws. `engine-3d` still takes a flat render list filled by the game.
 
-`EcsView.of(engine)` is the read-only counts face: `entityCount`, `componentCount`, `systemCount`, `familyCount`. `familyCount` is how many families that engine has registered (`getEntitiesFor` or an entity listener). Ashley keeps that map package-private, so the view reads `familyManager.families` on the pinned fork. That read is for diagnostics, not for a tick.
+`EcsView.of(engine)` is the read-only counts face: `entityCount`, `componentCount`, `systemCount`, `familyCount`. `familyCount` is how many families that engine has registered (`getEntitiesFor` or an entity listener). Ashley keeps that map package-private, so the view reads `familyManager.families` on the pinned commit. That read is for diagnostics, not for a tick.
 
 ## Commands
 
