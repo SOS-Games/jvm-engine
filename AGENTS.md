@@ -7,7 +7,7 @@ Rules for coding agents in **jvm-engine**.
 Docs are written for coding agents. When a change alters behavior a doc describes, update that doc in the same commit.
 
 - Map and dependency rules: [docs/architecture.md](docs/architecture.md)
-- Modules: [docs/engine-core.md](docs/engine-core.md), [docs/engine-console.md](docs/engine-console.md), [docs/engine-ecs.md](docs/engine-ecs.md), [docs/engine-lua.md](docs/engine-lua.md), [docs/engine-mod.md](docs/engine-mod.md), [docs/engine-gl.md](docs/engine-gl.md), [docs/engine-3d.md](docs/engine-3d.md)
+- Modules: [docs/engine-core.md](docs/engine-core.md), [docs/engine-console.md](docs/engine-console.md), [docs/engine-ecs.md](docs/engine-ecs.md), [docs/engine-lua.md](docs/engine-lua.md), [docs/engine-mod.md](docs/engine-mod.md), [docs/engine-gl.md](docs/engine-gl.md), [docs/engine-3d.md](docs/engine-3d.md), [docs/engine-physics.md](docs/engine-physics.md)
 
 ## Modules
 

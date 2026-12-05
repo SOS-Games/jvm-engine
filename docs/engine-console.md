@@ -27,7 +27,7 @@ Other modules add commands by shipping `META-INF/services/io.github.sosgames.eng
 ./gradlew :engine-console:run --args="help"
 ```
 
-The `run` task appends `engine-ecs`, `engine-lua`, `engine-mod`, `engine-gl`, and `engine-3d` to the runtime classpath only.
+The `run` task appends `engine-ecs`, `engine-lua`, `engine-mod`, `engine-gl`, `engine-3d`, and `engine-physics` to the runtime classpath only.
 
 ## Hot path
 

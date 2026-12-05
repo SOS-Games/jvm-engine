@@ -19,7 +19,8 @@ def starterPeers = [
         project(":engine-lua"),
         project(":engine-mod"),
         project(":engine-gl"),
-        project(":engine-3d")
+        project(":engine-3d"),
+        project(":engine-physics")
 ]
 
 tasks.named("run", JavaExec) {

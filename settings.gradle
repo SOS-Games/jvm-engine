@@ -11,6 +11,7 @@ include "engine-lua"
 include "engine-mod"
 include "engine-gl"
 include "engine-3d"
+include "engine-physics"
 
 // Sibling checkout wins over the JitPack pin in engine-ecs. Prefer ../ashley
 // (SOS-Games/ashley). Use ../ashley-fork only when ../ashley is absent.

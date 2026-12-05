@@ -1,0 +1,10 @@
+description = "Headless Bullet collision world and a kinematic character solver. Not 2D-safe."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+    api "com.badlogicgames.gdx:gdx-bullet:$gdxVersion"
+
+    testImplementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    testImplementation "com.badlogicgames.gdx:gdx-bullet-platform:$gdxVersion:natives-desktop"
+}
