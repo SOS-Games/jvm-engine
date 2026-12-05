@@ -52,12 +52,12 @@ class GpuTimerRingTest {
     void timerPollDoesNotWaitForTheGpu() {
         ManualBackend backend = new ManualBackend(1);
         GpuTimer timer = new GpuTimer(1, backend);
-        assertTrue(timer.tryBegin("shadow"));
-        timer.end();
+        assertEquals(0, timer.tryBegin("shadow"));
+        assertEquals(0, timer.end(0));
         assertTrue(backend.begun[0]);
         assertTrue(backend.ended[0]);
         assertEquals(0, timer.poll());
-        assertFalse(timer.tryBegin("main"));
+        assertEquals(-1, timer.tryBegin("main"));
 
         backend.ready[0] = true;
         backend.nanos[0] = 42L;
@@ -67,7 +67,57 @@ class GpuTimerRingTest {
         assertEquals(1, timer.ring().poll(nanos, labels));
         assertEquals(42L, nanos[0]);
         assertEquals("shadow", labels[0]);
-        assertTrue(timer.tryBegin("main"));
+        assertEquals(0, timer.tryBegin("main"));
+    }
+
+    @Test
+    void severalIntervalsStayOpenUntilEachEnd() {
+        ManualBackend backend = new ManualBackend(3);
+        GpuTimer timer = new GpuTimer(3, backend);
+        int sky = timer.tryBegin("sky");
+        int opaque = timer.tryBegin("opaque");
+        assertEquals(0, sky);
+        assertEquals(1, opaque);
+        assertEquals(1, timer.end(opaque));
+        assertEquals(0, timer.end(sky));
+        backend.ready[sky] = true;
+        backend.ready[opaque] = true;
+        backend.nanos[sky] = 3L;
+        backend.nanos[opaque] = 8L;
+        assertEquals(2, timer.poll());
+        long[] nanos = new long[2];
+        String[] labels = new String[2];
+        assertEquals(2, timer.ring().poll(nanos, labels));
+        assertEquals("sky", labels[0]);
+        assertEquals(3L, nanos[0]);
+        assertEquals("opaque", labels[1]);
+        assertEquals(8L, nanos[1]);
+    }
+
+    @Test
+    void expireDropsAStuckSlotWithoutStoringNanos() {
+        ManualBackend backend = new ManualBackend(2);
+        GpuTimer timer = new GpuTimer(2, backend);
+        timer.frame(0);
+        int stuck = timer.tryBegin("stuck");
+        timer.end(stuck);
+        int later = timer.tryBegin("later");
+        timer.end(later);
+        backend.ready[later] = true;
+        backend.nanos[later] = 9L;
+        backend.failRead[stuck] = true;
+        assertEquals(1, timer.poll());
+        timer.frame(8);
+        assertEquals(1, timer.expire(8));
+        assertEquals(1, timer.ring().dropped());
+        assertEquals(1, timer.ring().readyCount());
+        assertEquals("later", timer.ring().readyLabel(0));
+        assertEquals(9L, timer.ring().readyNanos(0));
+        long[] nanos = new long[1];
+        String[] labels = new String[1];
+        assertEquals(1, timer.ring().poll(nanos, labels));
+        assertEquals("later", labels[0]);
+        assertEquals(9L, nanos[0]);
     }
 
     @Test
@@ -85,6 +135,7 @@ class GpuTimerRingTest {
         assertEquals(2L, data.lng("capacity"));
         assertEquals(1L, data.lng("occupied"));
         assertEquals(1L, data.lng("ready"));
+        assertEquals(0L, data.lng("dropped"));
         Json.Obj sample = (Json.Obj) data.arr("samples").get(0);
         assertEquals("opaque", sample.str("label"));
         assertEquals(7L, sample.lng("nanos"));
@@ -109,12 +160,14 @@ class GpuTimerRingTest {
         final boolean[] begun;
         final boolean[] ended;
         final boolean[] ready;
+        final boolean[] failRead;
         final long[] nanos;
 
         ManualBackend(int slots) {
             begun = new boolean[slots];
             ended = new boolean[slots];
             ready = new boolean[slots];
+            failRead = new boolean[slots];
             nanos = new long[slots];
         }
 
@@ -135,6 +188,9 @@ class GpuTimerRingTest {
 
         @Override
         public long nanos(int slot) {
+            if (failRead[slot]) {
+                throw new AssertionError("stuck slot was read");
+            }
             return nanos[slot];
         }
     }

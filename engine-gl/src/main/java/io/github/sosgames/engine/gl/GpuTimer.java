@@ -1,10 +1,14 @@
 package io.github.sosgames.engine.gl;
 
-/** Opens one interval at a time and folds completed queries into the ring without waiting. */
+/**
+ * Several named intervals may be open at once. {@link #tryBegin} returns the slot
+ * index, and {@link #end} closes that slot. Completed queries land in the ring
+ * without waiting. Nothing here allocates after construction.
+ */
 public final class GpuTimer {
     private final GpuTimerRing ring;
     private final GpuQueryBackend backend;
-    private int openSlot = -1;
+    private final boolean[] open;
 
     public GpuTimer(int capacity, GpuQueryBackend backend) {
         if (backend == null) {
@@ -12,43 +16,86 @@ public final class GpuTimer {
         }
         this.ring = new GpuTimerRing(capacity);
         this.backend = backend;
+        this.open = new boolean[capacity];
     }
 
     public GpuTimerRing ring() {
         return ring;
     }
 
-    /** @return false when the ring is full of in-flight queries */
-    public boolean tryBegin(String label) {
-        if (openSlot >= 0) {
-            throw new IllegalStateException("a GPU interval is already open");
-        }
+    public void frame(int frame) {
+        ring.frame(frame);
+    }
+
+    /** @return the slot index, or {@code -1} when the ring is full */
+    public int tryBegin(String label) {
         int slot = ring.tryBegin(label);
         if (slot < 0) {
-            return false;
+            return -1;
         }
+        open[slot] = true;
         backend.begin(slot);
-        openSlot = slot;
-        return true;
+        return slot;
     }
 
-    public void end() {
-        if (openSlot < 0) {
+    /** @return the slot that was closed */
+    public int end(int slot) {
+        if (!isOpen(slot)) {
             throw new IllegalStateException("no GPU interval is open");
         }
-        backend.end(openSlot);
-        openSlot = -1;
+        backend.end(slot);
+        open[slot] = false;
+        return slot;
     }
 
-    /** Marks slots whose queries are ready. Does not wait on the ones that are not. */
+    /** Drops one slot that is still on the GPU. It is not stored as a sample. */
+    public void discard(int slot) {
+        ring.discard(slot);
+        if (slot >= 0 && slot < open.length) {
+            open[slot] = false;
+        }
+    }
+
+    /** @return how many awaiting slots were dropped */
+    public int expire(int maxAgeFrames) {
+        int n = ring.expire(maxAgeFrames);
+        for (int i = 0; i < open.length; i++) {
+            if (open[i] && !ring.awaiting(i)) {
+                open[i] = false;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Reads one ended slot when its query is ready and stores that sample.
+     *
+     * @return the nanos, or {@code -1} when the slot is still open or not ready
+     */
+    public long resolve(int slot) {
+        if (slot < 0 || slot >= open.length || open[slot] || !ring.awaiting(slot)) {
+            return -1L;
+        }
+        if (!backend.available(slot)) {
+            return -1L;
+        }
+        long nanos = backend.nanos(slot);
+        ring.complete(slot, nanos);
+        return nanos;
+    }
+
+    /** Marks ended slots whose queries are ready. Does not wait, and does not touch open intervals. */
     public int poll() {
         int resolved = 0;
         for (int i = 0; i < ring.capacity(); i++) {
-            if (ring.awaiting(i) && backend.available(i)) {
-                ring.complete(i, backend.nanos(i));
+            if (resolve(i) >= 0L) {
                 resolved++;
             }
         }
         return resolved;
+    }
+
+    private boolean isOpen(int slot) {
+        return slot >= 0 && slot < open.length && open[slot];
     }
 }

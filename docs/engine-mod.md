@@ -8,7 +8,7 @@ This module loads mods and stacks their files. It does not parse Bethesda archiv
 
 - `VfsSource` — one read-only layer. `id`, `displayName`, `type`, `list`, `exists`, `open`, `read`, `close`.
 - `VfsPaths` — normalization. `Normal.key` is the case-folded lookup. `Normal.path` keeps the caller's casing.
-- `DirectoryVfsSource` — a directory tree. Symbolic links are not followed. The real path must stay under the root.
+- `DirectoryVfsSource` — a directory tree. Symbolic links are not followed. The real path must stay under the root. The unit test that places a link outside the root is skipped when `Files.createSymbolicLink` is denied. On Windows that call needs Developer Mode or an elevated (admin) process.
 - `ZipVfsSource` — a read-only `.zip`. An entry that fails normalization rejects the archive.
 - `MemoryVfsSource` — an in-memory map. Tests and synthetic mods use this.
 - `LayeredVfs` — ordered mounts. A later source overrides an earlier one on the same key. `resolve` returns the winner and the shadowed layers, earliest first. `conflicts` is every path with more than one provider.

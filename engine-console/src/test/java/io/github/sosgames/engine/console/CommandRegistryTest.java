@@ -2,6 +2,7 @@ package io.github.sosgames.engine.console;
 
 import io.github.sosgames.engine.core.DebugVars;
 import io.github.sosgames.engine.core.EngineInfo;
+import io.github.sosgames.engine.core.SectionProfiler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,7 @@ class CommandRegistryTest {
     @AfterEach
     void clearSharedVars() {
         DebugVars.shared().clear();
+        SectionProfiler.shared().reset();
     }
 
     @Test
@@ -78,6 +80,25 @@ class CommandRegistryTest {
         assertEquals("fps", var.str("name"));
         assertEquals("60", var.str("value"));
         assertFalse(var.bool("writable"));
+    }
+
+    @Test
+    void profileSectionsPrintsSharedTotals() {
+        SectionProfiler.shared().record("load.cook", 50L);
+        CommandRegistry registry = boot();
+        Json.Obj data = ((Json.Obj) Json.parse(registry.execute("profile.sections").json())).obj("data");
+        assertEquals(0L, data.lng("depth"));
+        Json.Arr sections = data.arr("sections");
+        Json.Obj section = null;
+        for (int i = 0; i < sections.size(); i++) {
+            Json.Obj row = (Json.Obj) sections.get(i);
+            if ("load.cook".equals(row.str("name"))) {
+                section = row;
+            }
+        }
+        assertEquals("load.cook", section.str("name"));
+        assertEquals(50L, section.lng("nanos"));
+        assertEquals(1L, section.lng("calls"));
     }
 
     @Test

@@ -52,7 +52,7 @@ Gradle substitutes those coordinates with the included build. `maven-publish` is
 ./gradlew :engine-console:run --args="engine.info"
 ```
 
-`run` adds the other starter modules to the classpath, so `ecs.stats`, `ecs.systems`, `ecs.entities`, `lua.stats`, `lua.scripts`, `lua.eval`, `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate`, `gl.timers`, and `render.passes` answer too. Each command prints one JSON object and exits.
+`run` adds the other starter modules to the classpath, so `ecs.stats`, `ecs.systems`, `ecs.entities`, `lua.stats`, `lua.scripts`, `lua.eval`, `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate`, `gl.timers`, `profile.sections`, and `render.passes` answer too. Each command prints one JSON object and exits.
 
 ```bash
 ./gradlew :engine-console:run --args="lua.stats"

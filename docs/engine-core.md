@@ -6,7 +6,7 @@ Package `io.github.sosgames.engine.core`. No dependency on other engine modules.
 
 - `EngineInfo` reads `build.properties` (Gradle fills `name` and `version`) and reports `com.badlogic.gdx.Version`.
 - `FixedStepLoop` accumulates frame time and runs a fixed tick. `advance` returns the interpolation alpha in `[0, 1)`. Extra time past `maxSteps` is dropped so a stall cannot spiral. The accumulator is a double; the tick still receives the float step.
-- `SectionProfiler` is a debug nest of named sections. `begin` / `end` record nanos and call counts in parallel arrays. Not for per-draw use.
+- `SectionProfiler` is a debug nest of named sections. `begin` / `end` record nanos and call counts in parallel arrays. `record(name, nanos)` adds a span that was already measured, including a time from another thread. `record(section, nanos)` adds to an id this profiler already issued and does not allocate. The first sight of a name may grow the table. A repeat does not. `SectionProfiler.shared()` is the instance `profile.sections` prints. Not for per-draw use.
 - `DebugVars` is a name → read/write registry. `DebugVars.shared()` is the process-wide set the console prints. `set` on a read-only var throws.
 
 ## Commands
@@ -15,4 +15,4 @@ None. This module must not depend on `engine-console`. `engine.info` and `debug.
 
 ## Hot path
 
-`FixedStepLoop.advance` allocates nothing. Do not grow the profiler or the debug registry inside a tick.
+`FixedStepLoop.advance` allocates nothing. `SectionProfiler.record` allocates nothing when the name is already known. Do not grow the profiler or the debug registry inside a tick.

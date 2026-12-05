@@ -52,6 +52,20 @@ class CoreTest {
     }
 
     @Test
+    void recordAddsASpanThatWasAlreadyTimed() {
+        SectionProfiler profiler = new SectionProfiler();
+        profiler.record("load.cook", 40L);
+        profiler.record("load.cook", 15L);
+        assertEquals(1, profiler.size());
+        assertEquals(2, profiler.calls(0));
+        assertEquals(55L, profiler.nanos(0));
+        profiler.record(0, 5L);
+        assertEquals(60L, profiler.nanos(0));
+        assertEquals(3, profiler.calls(0));
+        assertThrows(IllegalArgumentException.class, () -> profiler.record("load.cook", -1L));
+    }
+
+    @Test
     void debugVarsReadAndRejectReadOnlyWrites() {
         DebugVars vars = new DebugVars();
         String[] box = {"a"};

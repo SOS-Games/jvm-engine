@@ -31,6 +31,7 @@ public final class GlConsoleModule implements ConsoleModule {
                     .put("capacity", 0)
                     .put("occupied", 0)
                     .put("ready", 0)
+                    .put("dropped", 0)
                     .put("samples", Json.arr());
         }
         Json.Arr samples = Json.arr();
@@ -45,6 +46,7 @@ public final class GlConsoleModule implements ConsoleModule {
                 .put("capacity", ring.capacity())
                 .put("occupied", ring.occupied())
                 .put("ready", ready)
+                .put("dropped", ring.dropped())
                 .put("samples", samples);
     }
 

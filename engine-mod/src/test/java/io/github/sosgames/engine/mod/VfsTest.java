@@ -1,11 +1,13 @@
 package io.github.sosgames.engine.mod;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -105,9 +107,6 @@ class VfsTest {
         Files.writeString(root.resolve("safe.txt"), "safe");
         Files.writeString(root.resolve("A.txt"), "upper");
         Files.writeString(root.resolve("a.txt"), "lower");
-        Path outside = temp.resolve("outside.txt");
-        Files.writeString(outside, "secret");
-        Files.createSymbolicLink(root.resolve("leak"), outside);
 
         DirectoryVfsSource source = DirectoryVfsSource.open(root);
         assertEquals("dds", text(source.read("textures\\foo.dds")));
@@ -117,10 +116,14 @@ class VfsTest {
                 .orElseThrow());
         assertEquals("safe", text(source.read("/safe.txt")));
         assertFalse(source.exists("/etc/passwd"));
-        assertFalse(source.exists("leak"));
-        assertFalse(source.list().contains("leak"));
         assertEquals("lower", text(source.read("A.TXT")));
-        assertEquals(List.of("a.txt"), source.list().stream().filter(path -> path.equalsIgnoreCase("a.txt")).toList());
+        List<String> folded = source.list().stream().filter(path -> path.equalsIgnoreCase("a.txt")).toList();
+        // A case-insensitive disk keeps one directory entry, so the later spelling is not a second file.
+        if (Files.isSameFile(root.resolve("A.txt"), root.resolve("a.txt"))) {
+            assertEquals(1, folded.size());
+        } else {
+            assertEquals(List.of("a.txt"), folded);
+        }
         assertThrows(IllegalArgumentException.class, () -> source.open("foo/../../secret"));
         assertThrows(IllegalArgumentException.class, () -> source.exists("..\\outside.txt"));
 
@@ -131,6 +134,25 @@ class VfsTest {
 
         source.close();
         assertThrows(VfsException.class, () -> source.read("safe.txt"));
+    }
+
+    @Test
+    void symlinkOutsideTheRootIsNotListed() throws IOException {
+        Path root = temp.resolve("linked");
+        Files.createDirectories(root);
+        Path outside = temp.resolve("outside.txt");
+        Files.writeString(outside, "secret");
+        try {
+            Files.createSymbolicLink(root.resolve("leak"), outside);
+        } catch (FileSystemException | UnsupportedOperationException ex) {
+            // FileSystemException includes AccessDeniedException.
+            Assumptions.abort("symlink check needs Windows Developer Mode or admin rights: " + ex.getClass().getSimpleName());
+        }
+
+        DirectoryVfsSource source = DirectoryVfsSource.open(root);
+        assertFalse(source.exists("leak"));
+        assertFalse(source.list().contains("leak"));
+        source.close();
     }
 
     @Test

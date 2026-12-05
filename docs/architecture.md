@@ -34,11 +34,11 @@ engine-3d      → engine-gl, engine-core, engine-console
 | Module | 2D-safe | Commands | Role |
 | --- | --- | --- | --- |
 | `engine-core` | yes | none (no console dependency) | Build info, fixed timestep, section profiler, debug vars |
-| `engine-console` | yes | `help`, `engine.info`, `debug.vars` | Registry, JSON, headless CLI |
+| `engine-console` | yes | `help`, `engine.info`, `debug.vars`, `profile.sections` | Registry, JSON, headless CLI |
 | `engine-ecs` | yes | `ecs.stats`, `ecs.systems`, `ecs.entities` | Ashley ECS beside a scene graph |
 | `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
-| `engine-gl` | no | `gl.timers` | Targets, shader-variant preprocessor, state cache, GPU timer ring |
+| `engine-gl` | no | `gl.timers` (`dropped` counts expired slots) | Targets, shader-variant preprocessor, state cache, GPU timer ring |
 | `engine-3d` | no | `render.passes` | Flat render list, pass filter/sort, ordered passes |
 
 `cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, `engine-mod`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.

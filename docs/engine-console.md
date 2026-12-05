@@ -17,6 +17,7 @@ Package `io.github.sosgames.engine.console`. Depends on `engine-core` only. 2D-s
 | `help` | `commands[]` of `{name, description}` sorted by name |
 | `engine.info` | `name`, `version`, `gdx` |
 | `debug.vars` | `vars[]` from `DebugVars.shared()` |
+| `profile.sections` | `depth`, `sections[]` of `{name, nanos, calls}` from `SectionProfiler.shared()` |
 
 Other modules add commands by shipping `META-INF/services/io.github.sosgames.engine.console.ConsoleModule`. Do not make `engine-console` compile against those modules.
 

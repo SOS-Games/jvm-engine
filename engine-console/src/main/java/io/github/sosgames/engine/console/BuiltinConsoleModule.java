@@ -2,6 +2,7 @@ package io.github.sosgames.engine.console;
 
 import io.github.sosgames.engine.core.DebugVars;
 import io.github.sosgames.engine.core.EngineInfo;
+import io.github.sosgames.engine.core.SectionProfiler;
 
 import java.util.List;
 
@@ -22,6 +23,7 @@ public final class BuiltinConsoleModule implements ConsoleModule {
         registry.register(new HelpCommand(registry));
         registry.register(new EngineInfoCommand());
         registry.register(new DebugVarsCommand());
+        registry.register(new SectionsCommand());
     }
 
     private static final class HelpCommand implements Command {
@@ -96,6 +98,33 @@ public final class BuiltinConsoleModule implements ConsoleModule {
                         .put("writable", vars.writable(i)));
             }
             return CommandResult.ok(Json.obj().put("vars", list));
+        }
+    }
+
+    private static final class SectionsCommand implements Command {
+        @Override
+        public String name() {
+            return "profile.sections";
+        }
+
+        @Override
+        public String description() {
+            return "Section profiler totals";
+        }
+
+        @Override
+        public CommandResult execute(List<String> args) {
+            SectionProfiler profiler = SectionProfiler.shared();
+            Json.Arr list = Json.arr();
+            for (int i = 0; i < profiler.size(); i++) {
+                list.add(Json.obj()
+                        .put("name", profiler.name(i))
+                        .put("nanos", profiler.nanos(i))
+                        .put("calls", profiler.calls(i)));
+            }
+            return CommandResult.ok(Json.obj()
+                    .put("depth", profiler.depth())
+                    .put("sections", list));
         }
     }
 }

@@ -2,9 +2,18 @@ package io.github.sosgames.engine.core;
 
 import java.util.HashMap;
 
-/** Debug-only nest of named sections. Totals live in parallel arrays. */
+/**
+ * Debug-only nest of named sections. Totals live in parallel arrays.
+ * {@link #record} adds a span that was already timed somewhere else.
+ * The first time a name is seen the table may grow. A repeat does not allocate.
+ */
 public final class SectionProfiler {
+    private static final SectionProfiler SHARED = new SectionProfiler();
     private static final int MAX_DEPTH = 32;
+
+    public static SectionProfiler shared() {
+        return SHARED;
+    }
 
     private final HashMap<String, Integer> index = new HashMap<>();
     private String[] names = new String[8];
@@ -36,6 +45,27 @@ public final class SectionProfiler {
         int section = stack[depth];
         nanos[section] += System.nanoTime() - started[depth];
         calls[section]++;
+    }
+
+    /** Adds a span measured by the caller. {@code section} is a name, not a stack frame. */
+    public void record(String section, long nanos) {
+        if (section == null || section.isEmpty()) {
+            throw new IllegalArgumentException("section name");
+        }
+        if (nanos < 0L) {
+            throw new IllegalArgumentException("nanos");
+        }
+        record(index(section), nanos);
+    }
+
+    /** Adds to a section id from {@link #name}. Does not allocate. */
+    public void record(int section, long spanNanos) {
+        if (spanNanos < 0L) {
+            throw new IllegalArgumentException("nanos");
+        }
+        int id = check(section);
+        nanos[id] += spanNanos;
+        calls[id]++;
     }
 
     public int size() {
