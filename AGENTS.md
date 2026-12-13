@@ -8,6 +8,7 @@ Docs are written for coding agents. When a change alters behavior a doc describe
 
 - Map and dependency rules: [docs/architecture.md](docs/architecture.md)
 - Modules: [docs/engine-core.md](docs/engine-core.md), [docs/engine-console.md](docs/engine-console.md), [docs/engine-ecs.md](docs/engine-ecs.md), [docs/engine-lua.md](docs/engine-lua.md), [docs/engine-mod.md](docs/engine-mod.md), [docs/engine-gl.md](docs/engine-gl.md), [docs/engine-3d.md](docs/engine-3d.md), [docs/engine-physics.md](docs/engine-physics.md)
+- Write summaries in plain, human-readable language. Use everyday words where possible and avoid jargon. Keep exact names (files, commands, numbers) only where they help the reader act.
 
 ## Modules
 
