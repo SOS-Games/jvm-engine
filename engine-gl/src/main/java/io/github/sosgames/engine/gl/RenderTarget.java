@@ -5,7 +5,9 @@ import java.util.Objects;
 /**
  * A live render target owned through a {@link RenderTargetBackend}. Created
  * at the description size. {@link #resizeScaled} sizes it from the
- * description scale, for example half the window.
+ * description scale, for example half the window. If the backend throws
+ * during a resize, the target keeps its old size with no live handle
+ * ({@code handle() < 0}) and a later resize retries the create.
  */
 public final class RenderTarget {
     private final RenderTargetBackend backend;
@@ -50,14 +52,17 @@ public final class RenderTarget {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("size");
         }
-        if (width == this.width && height == this.height) {
+        if (handle >= 0 && width == this.width && height == this.height) {
             return;
         }
-        backend.dispose(handle);
-        handle = -1;
+        if (handle >= 0) {
+            backend.dispose(handle);
+            handle = -1;
+        }
+        int created = backend.create(desc, width, height);
+        handle = created;
         this.width = width;
         this.height = height;
-        handle = backend.create(desc, width, height);
     }
 
     public void resizeScaled(int basisWidth, int basisHeight) {

@@ -71,6 +71,30 @@ class GlStateCacheTest {
     }
 
     @Test
+    void forgetTextureMakesARecycledIdIssueAgain() {
+        GlStateCache cache = new GlStateCache(1);
+        assertTrue(cache.setTextureFilter(9, 9729, 9729));
+        assertTrue(cache.setTextureWrap(9, 10497, 10497));
+        assertTrue(cache.setTextureWrap(10, 10497, 10497));
+        cache.forgetTexture(9);
+        assertTrue(cache.setTextureFilter(9, 9729, 9729));
+        assertTrue(cache.setTextureWrap(9, 10497, 10497));
+        assertFalse(cache.setTextureWrap(10, 10497, 10497));
+    }
+
+    @Test
+    void invalidateProgramForgetsOnlyTheProgram() {
+        GlStateCache cache = new GlStateCache(1);
+        assertTrue(cache.bindProgram(5));
+        assertFalse(cache.bindProgram(5));
+        assertTrue(cache.setTextureWrap(9, 10497, 33071));
+        cache.invalidateProgram();
+        assertTrue(cache.bindProgram(5));
+        assertFalse(cache.setTextureWrap(9, 10497, 33071));
+        assertEquals(3, cache.issued());
+    }
+
+    @Test
     void manyTexturesStayTrackedAndBadSizesThrow() {
         GlStateCache cache = new GlStateCache(1);
         for (int tex = 1; tex <= 100; tex++) {

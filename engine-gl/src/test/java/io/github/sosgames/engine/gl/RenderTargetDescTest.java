@@ -107,6 +107,45 @@ class RenderTargetDescTest {
         assertThrows(IllegalStateException.class, () -> target.resize(64, 64));
     }
 
+    private static final class FlakyBackend implements RenderTargetBackend {
+        final List<String> calls = new ArrayList<>();
+        private int creates;
+        private boolean failNext;
+
+        @Override
+        public int create(RenderTargetDesc desc, int width, int height) {
+            creates++;
+            if (failNext) {
+                failNext = false;
+                throw new IllegalStateException("nope");
+            }
+            calls.add("create " + width + "x" + height);
+            return creates;
+        }
+
+        @Override
+        public void dispose(int handle) {
+            calls.add("dispose " + handle);
+        }
+    }
+
+    @Test
+    void failedCreateLeavesTargetRetryableAtOldSize() {
+        FlakyBackend backend = new FlakyBackend();
+        RenderTarget target = RenderTargetFactory.create(backend,
+                RenderTargetDesc.rgba("scene", 100, 100));
+        backend.failNext = true;
+        assertThrows(IllegalStateException.class, () -> target.resize(640, 360));
+        assertEquals(100, target.width());
+        assertEquals(-1, target.handle());
+
+        target.resize(640, 360);
+        assertEquals(640, target.width());
+        assertEquals(360, target.height());
+        target.dispose();
+        assertEquals(List.of("create 100x100", "dispose 1", "create 640x360", "dispose 3"), backend.calls);
+    }
+
     @Test
     void factoryRejectsNulls() {
         FakeBackend backend = new FakeBackend();

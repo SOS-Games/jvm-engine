@@ -61,6 +61,11 @@ public final class GlStateCache {
         return true;
     }
 
+    /** Forget only the bound program. Texture and wrap/filter memory stays. */
+    public void invalidateProgram() {
+        program = UNKNOWN;
+    }
+
     public boolean bindTexture(int unit, int texture) {
         if (unit < 0 || unit >= textures.length) {
             throw new IndexOutOfBoundsException("texture unit " + unit);
@@ -104,6 +109,16 @@ public final class GlStateCache {
         texFilter[slot] = packed;
         issued++;
         return true;
+    }
+
+    /** Forget one texture id, for after its GL object is deleted and the id may be recycled. */
+    public void forgetTexture(int texture) {
+        int slot = texSlot(texture, false);
+        if (slot >= 0) {
+            texOccupied[slot] = false;
+            texWrap[slot] = UNKNOWN;
+            texFilter[slot] = UNKNOWN;
+        }
     }
 
     private int texSlot(int texture, boolean create) {
