@@ -74,6 +74,35 @@ class ShaderVariantsTest {
     }
 
     @Test
+    void injectDefinesIsByteIdenticalOutsideTheInsertedLines() {
+        String source = "#version 330\n"
+                + "void main() {\n"
+                + "#ifdef ALPHA_TEST\n"
+                + "  clip();\n"
+                + "#endif\n"
+                + "}\n";
+        assertEquals("#version 330\n#define ALPHA_TEST 1\n"
+                + "void main() {\n"
+                + "#ifdef ALPHA_TEST\n"
+                + "  clip();\n"
+                + "#endif\n"
+                + "}\n", ShaderVariants.injectDefines(source, "ALPHA_TEST"));
+    }
+
+    @Test
+    void injectDefinesPrependsSortedWithoutVersionAndKeepsSourceWithNoFlags() {
+        String source = "body\r\n#ifdef A\r\nx\r\n#endif\r\n";
+        assertEquals("#define A 1\n#define B 1\n" + source, ShaderVariants.injectDefines(source, "B", "A"));
+        assertEquals(source, ShaderVariants.injectDefines(source));
+    }
+
+    @Test
+    void injectDefinesRejectsBadInput() {
+        assertThrows(IllegalArgumentException.class, () -> ShaderVariants.injectDefines(null, "A"));
+        assertThrows(IllegalArgumentException.class, () -> ShaderVariants.injectDefines("x\n", "1BAD"));
+    }
+
+    @Test
     void rejectsUnclosedAndUnsupportedExpressions() {
         assertThrows(IllegalArgumentException.class, () -> ShaderVariants.preprocess("#ifdef A\nkeep\n"));
         IllegalArgumentException bad = assertThrows(IllegalArgumentException.class,

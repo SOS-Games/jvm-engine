@@ -8,6 +8,8 @@ import java.util.Set;
 /**
  * Strips disabled uber-shader branches and injects {@code #define FLAG 1} for each
  * enabled flag. The text that leaves here is the variant to compile.
+ * {@link #injectDefines} instead inserts the same define lines and leaves
+ * every other byte of the source untouched, conditionals included.
  */
 public final class ShaderVariants {
     private ShaderVariants() {
@@ -105,6 +107,47 @@ public final class ShaderVariants {
             out.append(body.get(i)).append('\n');
         }
         return out.toString();
+    }
+
+    public static String injectDefines(String source, String... enabledFlags) {
+        HashSet<String> enabled = new HashSet<>();
+        if (enabledFlags != null) {
+            for (String flag : enabledFlags) {
+                enabled.add(requireIdent(flag));
+            }
+        }
+        return injectDefines(source, enabled);
+    }
+
+    public static String injectDefines(String source, Set<String> enabledFlags) {
+        if (source == null) {
+            throw new IllegalArgumentException("source");
+        }
+        HashSet<String> enabled = new HashSet<>();
+        if (enabledFlags != null) {
+            for (String flag : enabledFlags) {
+                enabled.add(requireIdent(flag));
+            }
+        }
+        if (enabled.isEmpty()) {
+            return source;
+        }
+        ArrayList<String> flags = new ArrayList<>(enabled);
+        Collections.sort(flags);
+        StringBuilder defines = new StringBuilder(flags.size() * 16);
+        for (int i = 0; i < flags.size(); i++) {
+            defines.append("#define ").append(flags.get(i)).append(" 1\n");
+        }
+        int newline = source.indexOf('\n');
+        String firstLine = newline < 0 ? source : source.substring(0, newline);
+        if (!firstLine.trim().startsWith("#version")) {
+            return defines + source;
+        }
+        if (newline < 0) {
+            return source + "\n" + defines;
+        }
+        int insert = newline + 1;
+        return source.substring(0, insert) + defines + source.substring(insert);
     }
 
     private static Directive directive(String trimmed, Set<String> enabled, int lineNo) {
