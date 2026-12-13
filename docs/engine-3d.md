@@ -14,10 +14,10 @@ Package `io.github.sosgames.engine.threed`. Depends on `engine-gl`, `engine-core
 
 ## Commands
 
-`render.passes` → `{bound, count, passes: [{order, name, target, shader, material}]}`. Order is pipeline order. Matrices stay on the pass object and are not inlined into JSON.
+`render.passes` → `{bound, count, passes: [{order, name, target, shader, material, items}]}`. Order is pipeline order. `items` is the count the last `select` for that pass chose (zero until then), so a bound pipeline in a running game reports each pass's draw count for the last frame. Matrices stay on the pass object and are not inlined into JSON.
 
 ## Hot path
 
 Fill the list, then `execute`, with buffers retained on the renderer. Do not allocate a pass list or a JSON dump per frame. `toJson` is for the console only.
 
-Sorting is an insertion sort over an index buffer. Item storage stays in submit order so other passes can filter the same frame.
+Sorting is an insertion sort up to 32 items, then quicksort over the same index buffer, so a thousand-item pass stays off the quadratic path. Item storage stays in submit order so other passes can filter the same frame. Every built-in ordering tiebreaks on submit index, so the result is fully determined either way.

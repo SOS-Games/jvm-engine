@@ -39,8 +39,8 @@ engine-physics → engine-core, engine-console, gdx-bullet
 | `engine-ecs` | yes | `ecs.stats`, `ecs.systems`, `ecs.entities` | Ashley ECS beside a scene graph |
 | `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
-| `engine-gl` | no | `gl.timers` (`dropped` counts expired slots) | Targets, shader-variant preprocessor, state cache, GPU timer ring |
-| `engine-3d` | no | `render.passes` | Flat render list, pass filter/sort, ordered passes |
+| `engine-gl` | no | `gl.timers` (`dropped` counts expired slots) | Targets and target factory, shader-variant preprocessor, state cache, GPU timer ring |
+| `engine-3d` | no | `render.passes` (with last selected counts) | Flat render list, pass filter/sort, ordered passes |
 | `engine-physics` | no | `physics.stats`, `physics.bodies`, `physics.raycast` | Bullet dynamics world, per-actor capsules, kinematic platforms, and a kinematic character solver. Not 2D-safe |
 
 `cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, `engine-mod`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.

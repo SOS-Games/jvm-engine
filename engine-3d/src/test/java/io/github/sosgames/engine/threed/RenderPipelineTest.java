@@ -57,6 +57,51 @@ class RenderPipelineTest {
     }
 
     @Test
+    void selectRecordsCountsForThePassesJson() {
+        FlatRenderList list = new FlatRenderList();
+        list.submit(1, 10, 1, 0, 3f);
+        list.submit(2, 20, 1, 0, 1f);
+        list.submit(3, 10, 1, 0, 2f);
+        RenderPipeline pipeline = new RenderPipeline()
+                .add(RenderPass.named("a").material(10).filter((l, i) -> l.material(i) == 10).build())
+                .add(RenderPass.named("b").material(20).filter((l, i) -> l.material(i) == 20).build());
+        assertEquals(0, pipeline.selectedCount(0));
+        int[] out = new int[3];
+        assertEquals(2, pipeline.select(0, list, out));
+        assertEquals(2, pipeline.selectedCount(0));
+        assertEquals(0, pipeline.selectedCount(1));
+        assertEquals(1, pipeline.select(1, list, out));
+        Json.Arr passes = pipeline.toJson().arr("passes");
+        assertEquals(2L, ((Json.Obj) passes.get(0)).lng("items"));
+        assertEquals(1L, ((Json.Obj) passes.get(1)).lng("items"));
+    }
+
+    @Test
+    void sortStaysOrderedPastTheInsertionRun() {
+        FlatRenderList list = new FlatRenderList();
+        int n = 500;
+        int seed = 12345;
+        for (int i = 0; i < n; i++) {
+            seed = seed * 1103515245 + 12345;
+            float depth = ((seed >>> 8) & 0xFFFF) / 16f;
+            list.submit(i, 0, 0, 0, depth);
+        }
+        int[] indices = new int[n];
+        for (int i = 0; i < n; i++) {
+            indices[i] = i;
+        }
+        Orderings.sort(list, Orderings.FRONT_TO_BACK, indices, n);
+        boolean[] seen = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            assertFalse(seen[indices[i]]);
+            seen[indices[i]] = true;
+            if (i > 0) {
+                assertTrue(Orderings.FRONT_TO_BACK.compare(list, indices[i - 1], indices[i]) <= 0);
+            }
+        }
+    }
+
+    @Test
     void renderPassesCommandReturnsPipelineOrder() {
         RenderPipeline pipeline = new RenderPipeline()
                 .add(RenderPass.named("shadow").target("shadowMap").shader("depth").build())

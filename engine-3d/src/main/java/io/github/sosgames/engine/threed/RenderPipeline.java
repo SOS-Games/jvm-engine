@@ -3,6 +3,7 @@ package io.github.sosgames.engine.threed;
 import io.github.sosgames.engine.console.Json;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 /**
  * Ordered passes over one flat list. {@link #execute} reuses an internal scratch
@@ -11,13 +12,20 @@ import java.util.ArrayList;
 public final class RenderPipeline {
     private final ArrayList<RenderPass> passes = new ArrayList<>();
     private int[] scratch = new int[16];
+    private int[] counts = new int[0];
 
     public RenderPipeline add(RenderPass pass) {
         if (pass == null) {
             throw new IllegalArgumentException("pass");
         }
         passes.add(pass);
+        counts = Arrays.copyOf(counts, passes.size());
         return this;
+    }
+
+    /** Items the last {@link #select} for this pass chose. Zero until then. */
+    public int selectedCount(int passIndex) {
+        return passIndex >= 0 && passIndex < counts.length ? counts[passIndex] : 0;
     }
 
     public int size() {
@@ -48,6 +56,9 @@ public final class RenderPipeline {
             }
         }
         Orderings.sort(list, pass.ordering(), out, n);
+        if (passIndex < counts.length) {
+            counts[passIndex] = n;
+        }
         return n;
     }
 
@@ -87,7 +98,8 @@ public final class RenderPipeline {
                     .put("name", pass.name())
                     .put("target", pass.target())
                     .put("shader", pass.shader())
-                    .put("material", pass.materialId()));
+                    .put("material", pass.materialId())
+                    .put("items", selectedCount(i)));
         }
         return Json.obj()
                 .put("bound", true)
