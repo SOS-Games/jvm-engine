@@ -195,6 +195,35 @@ class CharacterMotorTest {
     }
 
     @Test
+    void walksOutWhenEmbeddedInAPatchSkirt() {
+        // A vertical terrain-patch skirt through the capsule center: the standing
+        // capsule starts embedded in the sheet (overlapping groundcover patches do
+        // this in the wild). Horizontal moves must still escape instead of freezing.
+        floor();
+        world.addTriangles(quad(0f, -100f, -400f, 0f, -100f, 400f, 0f, 400f, 400f, 0f, 400f, -400f), true, GROUP,
+            GROUP);
+        Vector3 eye = stand(0f, 0f);
+        for (int i = 0; i < 60; i++) {
+            motor.move(eye, 10f, 0f, 0f, DT);
+        }
+        assertTrue(eye.x > 50f, "stayed embedded at x=" + eye.x);
+    }
+
+    @Test
+    void walksOffAFloorEdge() {
+        // Floor only east of x=0, like a heightfield slab at a cell border whose
+        // neighbor tile has not cooked yet. Walking west must cross the edge and
+        // fall, not stop at the sheet edge as if it were a wall.
+        world.addTriangles(quad(0f, 0f, -400f, 400f, 0f, -400f, 400f, 0f, 400f, 0f, 0f, 400f), true, GROUP, GROUP);
+        Vector3 eye = stand(60f, 0f);
+        for (int i = 0; i < 120; i++) {
+            motor.move(eye, -12f, 0f, 0f, DT);
+        }
+        assertTrue(eye.x < -20f, "stopped at the edge x=" + eye.x);
+        assertTrue(eye.y < settings.eyeHeight() + settings.groundOffset(), "did not fall, y=" + eye.y);
+    }
+
+    @Test
     void consoleReportsBodiesAndAnUnboundWorld() {
         floor();
         CommandRegistry registry = new CommandRegistry();

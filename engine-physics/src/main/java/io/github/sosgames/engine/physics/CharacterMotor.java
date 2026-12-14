@@ -157,6 +157,19 @@ public final class CharacterMotor {
     private boolean onGround;
     private float floorY = Float.NaN;
     private float ceilY = Float.NaN;
+    /** Why a recent move stopped short, for debug dumps. Empty when nothing blocked it lately. */
+    private String blockReason = "";
+    private int moveCount;
+    private int blockStamp = Integer.MIN_VALUE / 2;
+
+    public String blockReason() {
+        return moveCount - blockStamp < 120 && !blockReason.isEmpty() ? blockReason : "";
+    }
+
+    private void markBlock(String reason) {
+        blockReason = reason;
+        blockStamp = moveCount;
+    }
 
     /**
      * Move the eye point. {@code dx/dy/dz} are world units for this frame,
@@ -168,6 +181,7 @@ public final class CharacterMotor {
             return;
         }
         long t0 = System.nanoTime();
+        moveCount++;
         int slices = 0;
         if (dt < 0f) {
             dt = 0f;
@@ -409,6 +423,7 @@ public final class CharacterMotor {
                 // A ceiling is not a raised floor. Only a walkable hit can cancel the step.
                 if (groundHit && rideOffset.y > slope
                     && pushDir.y > py + stepUp + settings.groundOffset() + 4f) {
+                    markBlock("ledge");
                     vx = 0f;
                     vz = 0f;
                     continue;
@@ -416,17 +431,57 @@ public final class CharacterMotor {
             }
             float body = fitCeiling(px, py, pz);
             sweepPose(px, py, pz, px + vx, py + vyMove, pz + vz, body);
-            if (best.ok && settings.pushImpulse() > 0f) {
+            // Embedded at the slice start (astride a patch skirt): a sweep hits at zero
+            // travel against the very sheet the capsule sits in, and the slide then keeps
+            // it frozen in place. Treat that like a miss and let the capsule move on;
+            // recover() pushes it back out at the end of the move. overlaps() overwrites
+            // best, so save the sweep result and put it back when not embedded.
+            boolean embeddedStart = false;
+            if (best.ok && best.fraction < 1e-3f) {
+                boolean sOk = best.ok;
+                float sFrac = best.fraction;
+                float sNx = best.nx;
+                float sNy = best.ny;
+                float sNz = best.nz;
+                float sY = best.y;
+                int sId = best.hitId;
+                boolean sWalk = best.walkable;
+                embeddedStart = overlaps(px, py, pz);
+                if (!embeddedStart) {
+                    best.ok = sOk;
+                    best.fraction = sFrac;
+                    best.nx = sNx;
+                    best.ny = sNy;
+                    best.nz = sNz;
+                    best.y = sY;
+                    best.hitId = sId;
+                    best.walkable = sWalk;
+                }
+            }
+            if (best.ok && !embeddedStart && settings.pushImpulse() > 0f) {
                 world.pushDynamic(best.hitId, vx, vyMove, vz, settings.pushImpulse(), settings.pushMass());
             }
-            if (!best.ok) {
+            if (!best.ok || embeddedStart) {
                 boolean sunk = body < settings.height() - 0.5f;
-                if ((!sunk && overlaps(px + vx, py + vyMove, pz + vz))
-                    || world.blocked(px, py + body * 0.5f, pz, px + vx, py + vyMove + body * 0.5f, pz + vz,
-                        settings.group(), settings.mask(), solidId, settings.debrisMass())
-                    || world.blocked(px, py + body, pz, px + vx, py + vyMove + body, pz + vz,
-                        settings.group(), settings.mask(), solidId, settings.debrisMass())) {
+                // Already embedded in geometry (standing astride a terrain-patch skirt, say):
+                // the destination and segment checks then read the current overlap as a wall
+                // in every direction and freeze the capsule forever. The sweep found nothing
+                // ahead, so let an embedded capsule move on; recover() pushes it back out.
+                boolean embedded = overlaps(px, py, pz);
+                boolean refuse = false;
+                if (!embedded) {
+                    refuse = (!sunk && overlaps(px + vx, py + vyMove, pz + vz))
+                        || world.blocked(px, py + body * 0.5f, pz, px + vx, py + vyMove + body * 0.5f, pz + vz,
+                            settings.group(), settings.mask(), solidId, settings.debrisMass())
+                        || world.blocked(px, py + body, pz, px + vx, py + vyMove + body, pz + vz,
+                            settings.group(), settings.mask(), solidId, settings.debrisMass());
+                }
+                if (refuse) {
+                    markBlock("refused");
                     break;
+                }
+                if (embeddedStart) {
+                    markBlock("embedded");
                 }
                 px += vx;
                 py += vyMove;
@@ -439,6 +494,9 @@ public final class CharacterMotor {
             float nz = best.nz;
             float hitY = best.y;
             float travel = Math.max(0f, frac * len - margin);
+            if (travel <= 0f) {
+                markBlock("wall0");
+            }
             float s = len > 1e-4f ? travel / len : 0f;
             px += vx * s;
             py += vyMove * s;
