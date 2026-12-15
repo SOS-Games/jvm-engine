@@ -106,6 +106,15 @@ public final class CharacterMotor {
         out.set(lastVx, lastVy, lastVz);
     }
 
+    /** Horizontal velocity of the last move, world units per second. */
+    public float lastVx() {
+        return lastVx;
+    }
+
+    public float lastVz() {
+        return lastVz;
+    }
+
     private void detach() {
         if (world == null) {
             capsule = null;
@@ -128,6 +137,8 @@ public final class CharacterMotor {
         }
         world = null;
         groundId = 0;
+        lastBlock = "";
+        blockReason = "";
     }
 
     public CharacterSettings settings() {
@@ -159,6 +170,8 @@ public final class CharacterMotor {
     private float ceilY = Float.NaN;
     /** Why a recent move stopped short, for debug dumps. Empty when nothing blocked it lately. */
     private String blockReason = "";
+    /** Last block reason ever marked since bind, even after the recent window passes. */
+    private String lastBlock = "";
     private int moveCount;
     private int blockStamp = Integer.MIN_VALUE / 2;
 
@@ -166,8 +179,14 @@ public final class CharacterMotor {
         return moveCount - blockStamp < 120 && !blockReason.isEmpty() ? blockReason : "";
     }
 
+    /** Sticky reason for the last blocked move. Empty when nothing has blocked it since bind. */
+    public String lastBlockReason() {
+        return lastBlock;
+    }
+
     private void markBlock(String reason) {
         blockReason = reason;
+        lastBlock = reason;
         blockStamp = moveCount;
     }
 
