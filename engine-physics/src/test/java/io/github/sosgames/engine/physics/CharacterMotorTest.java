@@ -183,6 +183,46 @@ class CharacterMotorTest {
     }
 
     @Test
+    void settlesInAPocketInsteadOfOscillating() {
+        // Tradehouse corner, distilled: a flat wall at z=40 and an angled face
+        // closing a shallow pocket. Pressing diagonally into the pocket at run
+        // speed must stop cleanly. The old per-iteration nudge shoved the
+        // capsule between the faces forever (position alternating, velocity
+        // never zero) while the player held the key.
+        floor();
+        // Slightly tilted flat wall (like the tapestry surface); the angled face
+        // normal (0.906,0,-0.423) closes the pocket from the west.
+        world.addTriangles(quad(-200f, 0f, 22f, 200f, 0f, 58f, 200f, 300f, 58f, -200f, 300f, 22f), true, GROUP,
+            GROUP);
+        world.addTriangles(quad(-24f, 0f, 18f, 52f, 0f, -145f, 52f, 300f, -145f, -24f, 300f, 18f), true, GROUP,
+            GROUP);
+        // Seat slab behind the angled face, top just above step-up height, as in
+        // the tradehouse stool whose edge was the second contact in the cycle.
+        world.addTriangles(quad(-60f, 42f, -10f, 0f, 42f, -10f, 0f, 42f, 40f, -60f, 42f, 40f), true, GROUP, GROUP);
+        // Start sliding along the flat wall from the east, as in the tradehouse:
+        // the cycle needs the wall contact first, then the angled face.
+        Vector3 eye = stand(150f, 23.5f);
+        for (int i = 0; i < 120; i++) {
+            motor.move(eye, -3.72f, 0f, 2.46f, DT);
+        }
+        float settledX = eye.x;
+        float settledZ = eye.z;
+        assertTrue(motor.onGround(), "lost the ground in the pocket at " + settledX + "," + settledZ);
+        assertTrue(Math.abs(motor.lastVx()) < 1f && Math.abs(motor.lastVz()) < 1f,
+            "still jittering in the pocket, vel=" + motor.lastVx() + "," + motor.lastVz());
+        for (int i = 0; i < 30; i++) {
+            motor.move(eye, -3.72f, 0f, 2.46f, DT);
+        }
+        assertEquals(settledX, eye.x, 1e-3f);
+        assertEquals(settledZ, eye.z, 1e-3f);
+        // Backing out of the pocket must work at the same speed.
+        for (int i = 0; i < 60; i++) {
+            motor.move(eye, 3.72f, 0f, -2.46f, DT);
+        }
+        assertTrue(eye.x > settledX + 20f, "could not leave the pocket, x=" + eye.x + " z=" + eye.z);
+    }
+
+    @Test
     void recoversFromASlightOverlap() {
         floor();
         wall(40f);

@@ -578,7 +578,7 @@ public final class CharacterMotor {
                 float ay = prevNy + fny;
                 float az = prevNz + fnz;
                 float al = len3(ax, ay, az);
-                if (al > 1e-4f) {
+                if (al > 1e-4f && frac <= 1e-3f) {
                     nudge(px, py, pz, ax / al, ay / al, az / al);
                     px = slid[0];
                     py = slid[1];
@@ -594,10 +594,17 @@ public final class CharacterMotor {
                 vx = rvx;
                 vyMove = rvy;
                 vz = rvz;
-                nudge(px, py, pz, fnx, fny, fnz);
-                px = slid[0];
-                py = slid[1];
-                pz = slid[2];
+                // No positional nudge after a real travel slide: the sweep already
+                // stopped a margin short. Nudging every iteration shoves the capsule
+                // off one face into the next and can cycle forever in a pocket
+                // (tradehouse tapestry/stool corner). Only separate when the sweep
+                // started already touching, so a parallel slide is not frozen at 0.
+                if (frac <= 1e-3f) {
+                    nudge(px, py, pz, fnx, fny, fnz);
+                    px = slid[0];
+                    py = slid[1];
+                    pz = slid[2];
+                }
             }
             if (vx * dx + vyMove * dy + vz * dz <= 0f) {
                 break;
