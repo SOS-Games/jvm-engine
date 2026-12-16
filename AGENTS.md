@@ -43,3 +43,5 @@ Never commit proprietary game assets. No Morrowind data, shipped textures, audio
 ## Build
 
 Java 21, Gradle 9.3.1, libGDX 1.14.0. Run `./gradlew test` before handing work back. Package root is `io.github.sosgames.engine`.
+
+Never loop shell calls to run one Gradle invocation per item (one run per test class, per probe name). Each start forks a fresh single-use daemon, so a loop of 25 items costs about 2 minutes instead of seconds. Batch instead: pass every item to one run (`--tests` with several patterns), and when a probe command takes only one input, extend that command to accept several inputs in a single run rather than looping outside it.
