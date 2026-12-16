@@ -91,11 +91,13 @@ class RenderPipelineTest {
         assertEquals(0, pipeline.manualCount(1));
         int[] out = new int[2];
         assertEquals(1, pipeline.select(1, list, out));
-        // A recorded count never overrides a real selection.
+        // A recorded count never overrides a real selection, not even a
+        // selection of zero items.
         pipeline.recordDraws(1, 99);
+        assertEquals(0, pipeline.select(1, new FlatRenderList(), out));
         Json.Arr passes = pipeline.toJson().arr("passes");
         assertEquals(7L, ((Json.Obj) passes.get(0)).lng("items"));
-        assertEquals(1L, ((Json.Obj) passes.get(1)).lng("items"));
+        assertEquals(0L, ((Json.Obj) passes.get(1)).lng("items"));
         assertThrows(IllegalArgumentException.class, () -> pipeline.recordDraws(2, 1));
         assertThrows(IllegalArgumentException.class, () -> pipeline.recordDraws(-1, 1));
     }

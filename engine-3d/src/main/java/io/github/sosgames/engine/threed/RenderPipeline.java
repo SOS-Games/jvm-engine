@@ -14,6 +14,7 @@ public final class RenderPipeline {
     private int[] scratch = new int[16];
     private int[] counts = new int[0];
     private int[] manualCounts = new int[0];
+    private boolean[] everSelected = new boolean[0];
 
     public RenderPipeline add(RenderPass pass) {
         if (pass == null) {
@@ -22,6 +23,7 @@ public final class RenderPipeline {
         passes.add(pass);
         counts = Arrays.copyOf(counts, passes.size());
         manualCounts = Arrays.copyOf(manualCounts, passes.size());
+        everSelected = Arrays.copyOf(everSelected, passes.size());
         return this;
     }
 
@@ -77,6 +79,7 @@ public final class RenderPipeline {
         Orderings.sort(list, pass.ordering(), out, n);
         if (passIndex < counts.length) {
             counts[passIndex] = n;
+            everSelected[passIndex] = true;
         }
         return n;
     }
@@ -118,7 +121,7 @@ public final class RenderPipeline {
                     .put("target", pass.target())
                     .put("shader", pass.shader())
                     .put("material", pass.materialId())
-                    .put("items", selectedCount(i) > 0 ? selectedCount(i) : manualCounts[i]));
+                    .put("items", everSelected[i] ? counts[i] : manualCounts[i]));
         }
         return Json.obj()
                 .put("bound", true)
