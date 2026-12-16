@@ -14,7 +14,7 @@ Package `io.github.sosgames.engine.threed`. Depends on `engine-gl`, `engine-core
 
 ## Commands
 
-`render.passes` → `{bound, count, passes: [{order, name, target, shader, material, items}]}`. Order is pipeline order. `items` is the count the last `select` for that pass chose (zero until then), so a bound pipeline in a running game reports each pass's draw count for the last frame. Matrices stay on the pass object and are not inlined into JSON.
+`render.passes` → `{bound, count, passes: [{order, name, target, shader, material, items}]}`. Order is pipeline order. `items` is the count the last `select` for that pass chose (zero until then), so a bound pipeline in a running game reports each pass's draw count for the last frame. A pass that draws outside `select` (a manual pass, such as a shadow or sky pass) records its draw count with `recordDraws(passIndex, draws)`; `items` reports that recorded count when the pass never selects, and a real selection always wins. Matrices stay on the pass object and are not inlined into JSON.
 
 ## Hot path
 

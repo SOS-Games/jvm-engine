@@ -95,6 +95,66 @@ class GlStateCacheTest {
     }
 
     @Test
+    void forgettingOneCollidingIdKeepsTheOtherReachable() {
+        // Ids 1 and 909 hash to the same slot at the default size and probe
+        // past each other, so clearing one must not strand the other.
+        for (int first = 0; first < 2; first++) {
+            GlStateCache cache = new GlStateCache(1);
+            int gone = first == 0 ? 1 : 909;
+            int kept = first == 0 ? 909 : 1;
+            assertTrue(cache.setTextureWrap(gone, 10497, 10497));
+            assertTrue(cache.setTextureWrap(kept, 33071, 10497));
+            cache.forgetTexture(gone);
+            assertFalse(cache.setTextureWrap(kept, 33071, 10497),
+                "kept id " + kept + " forgotten with " + gone);
+            assertTrue(cache.setTextureWrap(gone, 10497, 10497));
+            assertFalse(cache.setTextureWrap(kept, 33071, 10497));
+        }
+    }
+
+    @Test
+    void tableGrowsPastCapacityInsteadOfDroppingEntries() {
+        GlStateCache cache = new GlStateCache(1, 16);
+        for (int tex = 1; tex <= 200; tex++) {
+            assertTrue(cache.setTextureWrap(tex, 10497, 10497), "tex " + tex);
+            assertTrue(cache.setTextureFilter(tex, 9729, 9729), "tex " + tex);
+        }
+        for (int tex = 1; tex <= 200; tex++) {
+            assertFalse(cache.setTextureWrap(tex, 10497, 10497), "wrap tex " + tex);
+            assertFalse(cache.setTextureFilter(tex, 9729, 9729), "filter tex " + tex);
+        }
+        // Forgetting half (including early inserts) leaves the rest tracked.
+        for (int tex = 1; tex <= 200; tex += 2) {
+            cache.forgetTexture(tex);
+        }
+        for (int tex = 2; tex <= 200; tex += 2) {
+            assertFalse(cache.setTextureWrap(tex, 10497, 10497), "kept tex " + tex);
+        }
+        for (int tex = 1; tex <= 200; tex += 2) {
+            assertTrue(cache.setTextureWrap(tex, 10497, 10497), "forgotten tex " + tex);
+        }
+    }
+
+    @Test
+    void manyForgetInsertCyclesKeepLiveEntries() {
+        // Repeated delete/recreate churn (resizes recycling ids) must not
+        // strand live entries or fill the table with tombstones.
+        GlStateCache cache = new GlStateCache(1, 16);
+        for (int cycle = 0; cycle < 3000; cycle++) {
+            int tex = cycle % 40 + 1;
+            cache.forgetTexture(tex);
+            assertTrue(cache.setTextureWrap(tex, 10497, 10497), "cycle " + cycle);
+            assertTrue(cache.setTextureFilter(tex, 9729, 9729), "cycle " + cycle);
+            int other = (cycle + 1) % 40 + 1;
+            if (other != tex) {
+                cache.forgetTexture(other);
+                assertTrue(cache.setTextureWrap(other, 33071, 10497), "other cycle " + cycle);
+                assertFalse(cache.setTextureWrap(other, 33071, 10497), "other cycle " + cycle);
+            }
+        }
+    }
+
+    @Test
     void manyTexturesStayTrackedAndBadSizesThrow() {
         GlStateCache cache = new GlStateCache(1);
         for (int tex = 1; tex <= 100; tex++) {

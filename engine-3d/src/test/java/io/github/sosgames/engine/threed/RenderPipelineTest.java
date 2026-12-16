@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RenderPipelineTest {
@@ -74,6 +75,29 @@ class RenderPipelineTest {
         Json.Arr passes = pipeline.toJson().arr("passes");
         assertEquals(2L, ((Json.Obj) passes.get(0)).lng("items"));
         assertEquals(1L, ((Json.Obj) passes.get(1)).lng("items"));
+    }
+
+    @Test
+    void recordedManualDrawsReportAsItems() {
+        FlatRenderList list = new FlatRenderList();
+        list.submit(1, 10, 1, 0, 3f);
+        list.submit(2, 20, 1, 0, 1f);
+        RenderPipeline pipeline = new RenderPipeline()
+                .add(RenderPass.named("sky").target("hdr").shader("sky").build())
+                .add(RenderPass.named("a").material(10).filter((l, i) -> l.material(i) == 10).build());
+        assertEquals(0, pipeline.manualCount(0));
+        pipeline.recordDraws(0, 7);
+        assertEquals(7, pipeline.manualCount(0));
+        assertEquals(0, pipeline.manualCount(1));
+        int[] out = new int[2];
+        assertEquals(1, pipeline.select(1, list, out));
+        // A recorded count never overrides a real selection.
+        pipeline.recordDraws(1, 99);
+        Json.Arr passes = pipeline.toJson().arr("passes");
+        assertEquals(7L, ((Json.Obj) passes.get(0)).lng("items"));
+        assertEquals(1L, ((Json.Obj) passes.get(1)).lng("items"));
+        assertThrows(IllegalArgumentException.class, () -> pipeline.recordDraws(2, 1));
+        assertThrows(IllegalArgumentException.class, () -> pipeline.recordDraws(-1, 1));
     }
 
     @Test

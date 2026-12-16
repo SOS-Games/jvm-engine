@@ -13,6 +13,7 @@ public final class RenderPipeline {
     private final ArrayList<RenderPass> passes = new ArrayList<>();
     private int[] scratch = new int[16];
     private int[] counts = new int[0];
+    private int[] manualCounts = new int[0];
 
     public RenderPipeline add(RenderPass pass) {
         if (pass == null) {
@@ -20,12 +21,30 @@ public final class RenderPipeline {
         }
         passes.add(pass);
         counts = Arrays.copyOf(counts, passes.size());
+        manualCounts = Arrays.copyOf(manualCounts, passes.size());
         return this;
     }
 
     /** Items the last {@link #select} for this pass chose. Zero until then. */
     public int selectedCount(int passIndex) {
         return passIndex >= 0 && passIndex < counts.length ? counts[passIndex] : 0;
+    }
+
+    /**
+     * Records the draw count of a pass that draws outside {@link #select}
+     * (a manual pass). {@link #toJson} reports it as the pass's item count
+     * when the pass never selects. Allocation-free.
+     */
+    public void recordDraws(int passIndex, int draws) {
+        if (passIndex < 0 || passIndex >= manualCounts.length) {
+            throw new IllegalArgumentException("passIndex");
+        }
+        manualCounts[passIndex] = draws;
+    }
+
+    /** Draws the last {@link #recordDraws} for this pass. Zero until then. */
+    public int manualCount(int passIndex) {
+        return passIndex >= 0 && passIndex < manualCounts.length ? manualCounts[passIndex] : 0;
     }
 
     public int size() {
@@ -99,7 +118,7 @@ public final class RenderPipeline {
                     .put("target", pass.target())
                     .put("shader", pass.shader())
                     .put("material", pass.materialId())
-                    .put("items", selectedCount(i)));
+                    .put("items", selectedCount(i) > 0 ? selectedCount(i) : manualCounts[i]));
         }
         return Json.obj()
                 .put("bound", true)

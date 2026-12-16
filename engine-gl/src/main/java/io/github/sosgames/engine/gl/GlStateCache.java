@@ -13,11 +13,14 @@ public final class GlStateCache {
     private static final int UNKNOWN = Integer.MIN_VALUE;
 
     private final int[] textures;
-    private final int[] texKeys;
-    private final boolean[] texOccupied;
-    private final int[] texWrap;
-    private final int[] texFilter;
-    private final int texMask;
+    private int[] texKeys;
+    /** Per-slot state: 0 empty, 1 live, 2 tombstone (forgotten; probe runs pass over it). */
+    private byte[] texState;
+    private int[] texWrap;
+    private int[] texFilter;
+    private int texMask;
+    private int texCount;
+    private int texTombstones;
     private int program = UNKNOWN;
     private int blend = -1;
     private int depthTest = -1;
@@ -43,7 +46,7 @@ public final class GlStateCache {
         textures = new int[textureUnits];
         Arrays.fill(textures, UNKNOWN);
         texKeys = new int[entries];
-        texOccupied = new boolean[entries];
+        texState = new byte[entries];
         texWrap = new int[entries];
         Arrays.fill(texWrap, UNKNOWN);
         texFilter = new int[entries];
@@ -111,35 +114,93 @@ public final class GlStateCache {
         return true;
     }
 
-    /** Forget one texture id, for after its GL object is deleted and the id may be recycled. */
+    /**
+     * Forget one texture id, for after its GL object is deleted and the id may be
+     * recycled. Leaves a tombstone so probe runs passing through the slot still
+     * reach the entries behind it. Rule for callers: deleting a GL texture means
+     * forgetting it here first, before the driver can recycle the id for a
+     * texture with different wrap or filter.
+     */
     public void forgetTexture(int texture) {
         int slot = texSlot(texture, false);
         if (slot >= 0) {
-            texOccupied[slot] = false;
+            texState[slot] = 2;
             texWrap[slot] = UNKNOWN;
             texFilter[slot] = UNKNOWN;
+            texCount--;
+            texTombstones++;
         }
     }
 
+    private static int hash(int texture) {
+        int h = texture * 0x9E3779B1;
+        return h ^ (h >>> 16);
+    }
+
     private int texSlot(int texture, boolean create) {
-        int hash = texture * 0x9E3779B1;
-        hash ^= hash >>> 16;
-        int slot = hash & texMask;
-        for (int probed = 0; probed <= texMask; probed++) {
-            if (!texOccupied[slot]) {
+        int slot = hash(texture) & texMask;
+        int tombstone = -1;
+        int probed = 0;
+        while (true) {
+            byte state = texState[slot];
+            if (state == 0) {
                 if (!create) {
                     return -1;
                 }
-                texOccupied[slot] = true;
-                texKeys[slot] = texture;
+                if (tombstone < 0 && (texCount + texTombstones + 1) * 2 > texState.length) {
+                    grow();
+                    return texSlot(texture, true);
+                }
+                int target = tombstone >= 0 ? tombstone : slot;
+                if (texState[target] == 2) {
+                    texTombstones--;
+                }
+                texState[target] = 1;
+                texKeys[target] = texture;
+                texCount++;
+                return target;
+            }
+            if (state == 1 && texKeys[slot] == texture) {
                 return slot;
             }
-            if (texKeys[slot] == texture) {
-                return slot;
+            if (state == 2 && tombstone < 0) {
+                tombstone = slot;
             }
             slot = (slot + 1) & texMask;
+            if (++probed > texMask + 1) {
+                // Unreachable while growth keeps the load under half.
+                if (!create) {
+                    return -1;
+                }
+                grow();
+                return texSlot(texture, true);
+            }
         }
-        return -1;
+    }
+
+    /** Double the table and rehash live entries, dropping tombstones. */
+    private void grow() {
+        int[] oldKeys = texKeys;
+        byte[] oldState = texState;
+        int[] oldWrap = texWrap;
+        int[] oldFilter = texFilter;
+        int entries = oldState.length << 1;
+        texKeys = new int[entries];
+        texState = new byte[entries];
+        texWrap = new int[entries];
+        Arrays.fill(texWrap, UNKNOWN);
+        texFilter = new int[entries];
+        Arrays.fill(texFilter, UNKNOWN);
+        texMask = entries - 1;
+        texTombstones = 0;
+        texCount = 0;
+        for (int i = 0; i < oldState.length; i++) {
+            if (oldState[i] == 1) {
+                int slot = texSlot(oldKeys[i], true);
+                texWrap[slot] = oldWrap[i];
+                texFilter[slot] = oldFilter[i];
+            }
+        }
     }
 
     public boolean setBlend(boolean enabled) {
@@ -190,9 +251,11 @@ public final class GlStateCache {
         depthTest = -1;
         cull = -1;
         Arrays.fill(textures, UNKNOWN);
-        Arrays.fill(texOccupied, false);
+        Arrays.fill(texState, (byte) 0);
         Arrays.fill(texWrap, UNKNOWN);
         Arrays.fill(texFilter, UNKNOWN);
+        texCount = 0;
+        texTombstones = 0;
     }
 
     public void reset() {
