@@ -11,6 +11,8 @@ Package `io.github.sosgames.engine.threed`. Depends on `engine-gl`, `engine-core
 - `RenderPass` — name, target name, shader name, material id (`-1` if unset), filter, ordering, and copied 16-float view and projection matrices.
 - `RenderPipeline` — ordered list of passes. `select` writes matching item indices, sorted, into a caller buffer that must be at least `list.size()` long. `execute` runs passes in order into caller `items` and `passIds` buffers and reuses an internal scratch array grown to the list size.
 - `RenderProbe` — pipeline the console reads. Not the pipeline singleton; games bind the one they run.
+- `ReversedZProjection` — column-major perspective matrices. `perspective` replicates libGDX `setToProjection` float for float; `applyReversedZ` rewrites only the depth row (elements 10 and 14): clip-control form `n / (f - n)` and `f * n / (f - n)` with the near/far clamps, or the negated standard row for fallback clip volumes.
+- `Frustum` — clip planes from a view-projection matrix, normalized, with positive-vertex AABB and sphere tests. Decisions match the libGDX frustum on captured cases. There is deliberately no scene walk here: traversal stays with the game, whose chunking, horizon, and profiler rules are fused into its walk. Games fill the flat list from their own graph and cull with `Frustum`.
 
 ## Commands
 
