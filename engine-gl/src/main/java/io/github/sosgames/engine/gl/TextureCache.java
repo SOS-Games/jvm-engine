@@ -81,6 +81,9 @@ public final class TextureCache {
     /**
      * The uploaded handle for a key, uploading the given image on first
      * use. Returns 0 when the image is null or not {@link DdsImage#usable() usable}.
+     * A backend upload that throws leaves the handle at 0 with the image
+     * retained, so the next call retries the upload instead of latching
+     * the texture missing.
      */
     public int texture(String key, DdsImage image) {
         if (image == null || !image.usable()) {

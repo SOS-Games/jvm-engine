@@ -15,7 +15,7 @@ Nothing here creates a GL context. Types are data and CPU-side logic a backend c
 - `GlProbe` — ring the `gl.timers` command reads.
 - `DdsImage` / `DdsParser` — headless DDS slicing. `parse(byte[], name)` reads the header and cuts DXT1/3/5 compressed levels (8 or 16 byte blocks) and uncompressed RGB/RGBA levels into direct level buffers. Bad magic, header size, or FourCC throw `IllegalArgumentException`; truncated data throws from the level copy. No GL lives here.
 - `TextureBackend` — upload and delete behind an interface. The game supplies the GL calls (filter, wrap, mip handling); the cache owns lifetimes.
-- `TextureCache` — decoded images and uploaded textures by caller key. `image(key, decode)` decodes once (a null supplier result is cached as missing) and counts hits and misses; `texture(key, image)` uploads once through the backend. `dispose` forgets the handle in the state cache before deleting it. Decode suppliers run under the entry lock; upload runs on the caller's thread.
+- `TextureCache` — decoded images and uploaded textures by caller key. `image(key, decode)` decodes once (a null supplier result is cached as missing) and counts hits and misses; `texture(key, image)` uploads once through the backend (a throwing upload keeps the image and is retried on the next call). `dispose` forgets the handle in the state cache before deleting it. Decode suppliers run under the entry lock; upload runs on the caller's thread.
 - `TextureProbe` — cache the `gl.textures` command reads.
 
 ## Commands

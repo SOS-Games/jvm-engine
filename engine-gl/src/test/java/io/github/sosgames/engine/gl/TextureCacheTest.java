@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextureCacheTest {
@@ -138,6 +139,33 @@ class TextureCacheTest {
         assertEquals(32L, bound.lng("bytes"));
         assertEquals(1L, bound.lng("hits"));
         assertEquals(1L, bound.lng("misses"));
+    }
+
+    /** A throwing upload keeps the image and retries on the next call. */
+    @Test
+    void failedUploadRetriesOnNextCall() {
+        AtomicInteger attempts = new AtomicInteger();
+        TextureBackend flaky = new TextureBackend() {
+            @Override
+            public int upload(DdsImage image) {
+                if (attempts.incrementAndGet() == 1) {
+                    throw new IllegalStateException("gl hiccup");
+                }
+                return 42;
+            }
+
+            @Override
+            public void delete(int texture) {
+            }
+        };
+        TextureCache cache = new TextureCache(flaky, new GlStateCache(1));
+        DdsImage img = image(16);
+        assertThrows(IllegalStateException.class, () -> cache.texture("a.dds", img));
+        assertEquals(0, cache.handle("a.dds"));
+        assertEquals(42, cache.texture("a.dds", img));
+        assertEquals(2, attempts.get());
+        assertEquals(42, cache.texture("a.dds", img));
+        assertEquals(2, attempts.get());
     }
 
     private static DdsImage image(int dataBytes) {
