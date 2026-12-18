@@ -1,0 +1,13 @@
+description = "Seeded 2D dungeon layouts (corridor and accretion) with headless console commands. 2D-safe."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+}
+
+tasks.register('printMap', JavaExec) {
+    group = 'engine-procgen'
+    description = 'Print an ASCII dungeon. Example: gradlew :engine-procgen:printMap --args="--style corridor --seed 42"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'io.github.sosgames.engine.procgen.dungeon.DungeonGenMain'
+}

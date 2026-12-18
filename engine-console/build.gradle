@@ -18,6 +18,7 @@ def starterPeers = [
         project(":engine-ecs"),
         project(":engine-lua"),
         project(":engine-mod"),
+        project(":engine-procgen"),
         project(":engine-gl"),
         project(":engine-3d"),
         project(":engine-physics")
