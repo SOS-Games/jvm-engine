@@ -157,6 +157,11 @@ public final class CharacterMotor {
         return onGround;
     }
 
+    /** Physics id of the body the last ground refresh stood on (0 = terrain/none). */
+    public int groundId() {
+        return groundId;
+    }
+
     public float floorY() {
         return floorY;
     }
