@@ -248,7 +248,7 @@ public final class CharacterMotor {
             vy = 0f;
         } else {
             onGround = false;
-            if (dy <= 0f) {
+            if (dy <= 0f && settings.gravityScale() > 0f) {
                 int gParts = Math.max(1, (int) Math.ceil(dt / settings.maxSliceSeconds()));
                 float gdt = dt / gParts;
                 for (int i = 0; i < gParts; i++) {

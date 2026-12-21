@@ -160,7 +160,20 @@ public final class CharacterSettings {
         return debrisMass;
     }
 
+    /** Gravity multiplier. 1 is full gravity (the default); 0 holds altitude. */
+    public void setGravityScale(float scale) {
+        if (scale < 0f || Float.isNaN(scale)) {
+            throw new IllegalArgumentException("gravityScale");
+        }
+        gravityScale = scale;
+    }
+
+    public float gravityScale() {
+        return gravityScale;
+    }
+
     private float pushImpulse;
     private float pushMass = 20f;
     private float debrisMass = 1f;
+    private float gravityScale = 1f;
 }

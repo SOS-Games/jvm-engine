@@ -264,6 +264,35 @@ class CharacterMotorTest {
     }
 
     @Test
+    void gravityScaleZeroHoldsAltitude() {
+        // Slice 1 (batch next24) E1a/E1b: gravityScale 0 suppresses the
+        // gravity loop (CharacterMotor dy<=0 branch), so an airborne eye
+        // holds altitude; the gravity-on twin falls. Start 400 above the
+        // standing eye (feet 401 over the floor at 0, well past the 62
+        // step-down snap). 60 frames at DT = 1s; gravity 627 falls about
+        // 0.5*627*1^2 = 313 in that second, still clear of the floor.
+        floor();
+        settings.setGravityScale(0f);
+        assertEquals(0f, settings.gravityScale(), 1e-6f);
+        Vector3 eye = stand(0f, 0f);
+        eye.y += 400f;
+        float startY = eye.y;
+        for (int i = 0; i < 60; i++) {
+            motor.move(eye, 0f, 0f, 0f, DT);
+        }
+        assertEquals(startY, eye.y, 1f);
+
+        settings.setGravityScale(1f);
+        assertEquals(1f, settings.gravityScale(), 1e-6f);
+        Vector3 falling = stand(0f, 0f);
+        falling.y += 400f;
+        for (int i = 0; i < 60; i++) {
+            motor.move(falling, 0f, 0f, 0f, DT);
+        }
+        assertTrue(falling.y < startY - 100f, "gravity-on twin did not fall, y=" + falling.y);
+    }
+
+    @Test
     void consoleReportsBodiesAndAnUnboundWorld() {
         floor();
         CommandRegistry registry = new CommandRegistry();
