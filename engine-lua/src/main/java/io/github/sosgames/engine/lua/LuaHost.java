@@ -5,6 +5,7 @@ import org.luaj.vm2.LuaError;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -18,6 +19,10 @@ public final class LuaHost {
     private final LinkedHashMap<String, LuaScript> scripts = new LinkedHashMap<>();
     private final ArrayList<LuaApiModule> modules = new ArrayList<>();
     private final ArrayList<NamedFn> functions = new ArrayList<>();
+    // Interfaces published by scripts that returned {interface=, interfaceName=}.
+    // Values stay raw Lua tables so functions inside keep their owning env.
+    private final LinkedHashMap<String, org.luaj.vm2.LuaValue> interfaces = new LinkedHashMap<>();
+    private final LinkedHashMap<String, String> interfaceByScript = new LinkedHashMap<>();
     private long instructionLimit = DEFAULT_INSTRUCTION_LIMIT;
     private long timeoutMillis;
     private LuaOutput output = LuaOutput.logger();
@@ -105,6 +110,16 @@ public final class LuaHost {
     }
 
     public LuaScript load(String name, String source) {
+        return load(name, source, List.of());
+    }
+
+    /**
+     * Load with extra modules installed only in this script's env, before its
+     * chunk runs (OpenMW's per-script {@code openmw.self} preload,
+     * localscripts.cpp @ f4bec41). Extra modules are not added to the host
+     * registry, so later scripts do not see them.
+     */
+    public LuaScript load(String name, String source, List<LuaApiModule> extraModules) {
         ScriptPaths.check(name);
         if (source == null) {
             throw new IllegalArgumentException("source");
@@ -113,10 +128,17 @@ public final class LuaHost {
             throw new IllegalArgumentException("duplicate script: " + name);
         }
         Sandbox.ScriptEnv env = Sandbox.open(this, name);
+        installKnownInterfaces(env);
+        if (extraModules != null) {
+            for (LuaApiModule module : extraModules) {
+                env.installModule(module);
+            }
+        }
         List<Object> values = execute(name, env, null, () -> env.run(source));
         LuaScript script = new LuaScript(this, name, env, values);
         script.addInstructions(env.lastUsed());
         scripts.put(name, script);
+        applyRegistration(script);
         return script;
     }
 
@@ -133,13 +155,63 @@ public final class LuaHost {
             throw new IllegalArgumentException("source");
         }
         Sandbox.ScriptEnv env = Sandbox.open(this, name);
+        installKnownInterfaces(env);
         List<Object> values = execute(name, env, script, () -> env.run(source));
         script.replace(env, values);
+        applyRegistration(script);
         return script;
     }
 
     public LuaScript script(String name) {
         return scripts.get(name);
+    }
+
+    /** Names of interfaces published by loaded scripts, in load order. */
+    public java.util.List<String> interfaceNames() {
+        return java.util.List.copyOf(interfaces.keySet());
+    }
+
+    public boolean hasInterface(String interfaceName) {
+        return interfaces.containsKey(interfaceName);
+    }
+
+    /**
+     * Install a published interface table into one script's env at
+     * {@code openmw.interfaces.<name>}. Newly loaded scripts get every
+     * already-published interface automatically.
+     */
+    public boolean attachInterface(String scriptName, String interfaceName) {
+        LuaScript target = scripts.get(scriptName);
+        org.luaj.vm2.LuaValue table = interfaces.get(interfaceName);
+        if (target == null || table == null) {
+            return false;
+        }
+        target.env().installInterface(interfaceName, table);
+        return true;
+    }
+
+    private void installKnownInterfaces(Sandbox.ScriptEnv env) {
+        for (Map.Entry<String, org.luaj.vm2.LuaValue> entry : interfaces.entrySet()) {
+            env.installInterface(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void applyRegistration(LuaScript script) {
+        String previous = interfaceByScript.remove(script.name());
+        if (previous != null && !previous.equals(script.interfaceName())) {
+            interfaces.remove(previous);
+        }
+        String name = script.interfaceName();
+        if (name != null) {
+            interfaces.put(name, script.env().interfaceTable());
+            interfaceByScript.put(script.name(), name);
+        }
+        // Publish to every env, and give the new/changed env every known interface.
+        for (LuaScript other : scripts.values()) {
+            for (Map.Entry<String, org.luaj.vm2.LuaValue> entry : interfaces.entrySet()) {
+                other.env().installInterface(entry.getKey(), entry.getValue());
+            }
+        }
     }
 
     public List<LuaScript> scripts() {

@@ -67,17 +67,46 @@ public final class LuaScript {
     }
 
     /**
-     * Call a global function. A missing function is a no-op and returns an empty list.
-     * {@code onInit}, {@code onUpdate}, and game events all use this.
+     * Call an engine handler. The handler registered in the returned
+     * {@code engineHandlers} table wins; a global function of the same name is the
+     * fallback (older plain scripts). A missing handler is a no-op.
      */
     public List<Object> call(String function, Object... args) {
         if (function == null || function.isBlank()) {
             throw new IllegalArgumentException("function");
         }
+        if (env.hasEngine(function)) {
+            return host.execute(name, env, this, () -> env.callEngine(function, args));
+        }
         if (!env.has(function)) {
             return List.of();
         }
         return host.execute(name, env, this, () -> env.call(function, args));
+    }
+
+    /** True when the script registered this name in its {@code eventHandlers} table. */
+    public boolean hasEvent(String event) {
+        return event != null && env.hasEvent(event);
+    }
+
+    /**
+     * Call an event handler from the returned {@code eventHandlers} table.
+     * A missing handler is a no-op. The first return value may be {@code false}
+     * to stop propagation to later scripts.
+     */
+    public List<Object> callEvent(String event, Object... args) {
+        if (event == null || event.isBlank()) {
+            throw new IllegalArgumentException("event");
+        }
+        if (!env.hasEvent(event)) {
+            return List.of();
+        }
+        return host.execute(name, env, this, () -> env.callEvent(event, args));
+    }
+
+    /** The {@code interfaceName} this script registered under, or {@code null}. */
+    public String interfaceName() {
+        return env.interfaceName();
     }
 
     /** Compile and run source inside this script's environment. */

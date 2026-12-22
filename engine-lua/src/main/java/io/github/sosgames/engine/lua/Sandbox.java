@@ -111,6 +111,12 @@ final class Sandbox {
         private final LuaTable preload;
         private final LuaValue loading = new LuaTable();
         private long lastUsed;
+        // Registration returned by the chunk: {engineHandlers=, eventHandlers=, interface=, interfaceName=}.
+        // Kept as raw Lua values so dispatch invokes the script's own functions in its own env.
+        private LuaValue engineHandlers = LuaValue.NIL;
+        private LuaValue eventHandlers = LuaValue.NIL;
+        private LuaValue interfaceTable = LuaValue.NIL;
+        private String interfaceName;
 
         private ScriptEnv(LuaHost host, String name) {
             this.host = host;
@@ -196,12 +202,14 @@ final class Sandbox {
         }
 
         Object get(String global) {
-            return LuaValues.fromLua(globals.get(global));
+            return LuaValues.fromLuaTolerant(globals.get(global));
         }
 
         List<Object> run(String source) {
             LuaValue chunk = globals.load(new StringReader(source), "@" + name, globals);
-            return LuaValues.fromVarargs(chunk.invoke());
+            Varargs raw = chunk.invoke();
+            captureRegistration(raw.arg1());
+            return LuaValues.fromVarargsTolerant(raw);
         }
 
         List<Object> call(String function, Object[] args) {
@@ -212,7 +220,81 @@ final class Sandbox {
             if (!value.isfunction()) {
                 throw new LuaError(function + " is not a function");
             }
-            return LuaValues.fromVarargs(value.invoke(LuaValues.toVarargs(args)));
+            return LuaValues.fromVarargsTolerant(value.invoke(LuaValues.toVarargs(args)));
+        }
+
+        boolean hasEngine(String function) {
+            return inTable(engineHandlers, function);
+        }
+
+        boolean hasEvent(String function) {
+            return inTable(eventHandlers, function);
+        }
+
+        String interfaceName() {
+            return interfaceName;
+        }
+
+        LuaValue interfaceTable() {
+            return interfaceTable;
+        }
+
+        List<Object> callEngine(String function, Object[] args) {
+            return callIn(engineHandlers, function, args);
+        }
+
+        List<Object> callEvent(String function, Object[] args) {
+            return callIn(eventHandlers, function, args);
+        }
+
+        private boolean inTable(LuaValue table, String function) {
+            return table.istable() && table.get(function).isfunction();
+        }
+
+        private List<Object> callIn(LuaValue table, String function, Object[] args) {
+            if (!table.istable()) {
+                return List.of();
+            }
+            LuaValue value = table.get(function);
+            if (value.isnil()) {
+                return List.of();
+            }
+            if (!value.isfunction()) {
+                throw new LuaError(function + " is not a function");
+            }
+            return LuaValues.fromVarargsTolerant(value.invoke(LuaValues.toVarargs(args)));
+        }
+
+        private void captureRegistration(LuaValue first) {
+            engineHandlers = LuaValue.NIL;
+            eventHandlers = LuaValue.NIL;
+            interfaceTable = LuaValue.NIL;
+            interfaceName = null;
+            if (first == null || !first.istable()) {
+                return;
+            }
+            LuaValue engine = first.get("engineHandlers");
+            if (engine.istable()) {
+                engineHandlers = engine;
+            }
+            LuaValue events = first.get("eventHandlers");
+            if (events.istable()) {
+                eventHandlers = events;
+            }
+            LuaValue iface = first.get("interface");
+            LuaValue ifaceName = first.get("interfaceName");
+            if (iface.istable() && ifaceName.isstring() && !ifaceName.tojstring().isEmpty()) {
+                interfaceTable = iface;
+                interfaceName = ifaceName.tojstring();
+            }
+        }
+
+        /** Put another script's interface table at {@code openmw.interfaces.<name>} in this env. */
+        void installInterface(String name, LuaValue table) {
+            LuaValue openmw = ensureTable(null, "openmw");
+            LuaValue interfaces = ensureTable(openmw, "interfaces");
+            interfaces.set(name, table);
+            loaded.set("openmw.interfaces", interfaces);
         }
 
         void installFunction(String functionName, LuaFunction function) {
@@ -314,11 +396,19 @@ final class Sandbox {
                     });
                 }
                 String source = host.resolver().resolve(path);
+                String foundPath = path;
+                if (source == null) {
+                    // Folder module: <path>.lua wins, then <path>/init.lua.
+                    foundPath = ScriptPaths.initFallback(path);
+                    source = host.resolver().resolve(foundPath);
+                }
                 if (source == null) {
                     throw new LuaError("module '" + raw + "' not found");
                 }
-                return finish(raw, path, () -> {
-                    LuaValue chunk = globals.load(new StringReader(source), "@" + path, globals);
+                final String chunkPath = foundPath;
+                final String chunkSource = source;
+                return finish(raw, foundPath, () -> {
+                    LuaValue chunk = globals.load(new StringReader(chunkSource), "@" + chunkPath, globals);
                     LuaValue result = chunk.invoke().arg1();
                     return result.isnil() ? LuaValue.TRUE : result;
                 });
@@ -499,6 +589,11 @@ final class Sandbox {
         }
     }
 
+    /** Wrap a host function as a Lua-callable value (for LuaObjectTable fields). */
+    static LuaValue toJavaFunction(LuaFunction function) {
+        return new ApiCall(function);
+    }
+
     private static final class ApiCall extends VarArgFunction {
         private final LuaFunction function;
 
@@ -637,6 +732,17 @@ final class Sandbox {
             LuaTable child = new LuaTable();
             nested.accept(new ModuleBindings(child));
             table.set(name, child);
+        }
+
+        @Override
+        public void entry(String name, Object value) {
+            if (name == null) {
+                throw new IllegalArgumentException("name");
+            }
+            if (!table.get(name).isnil()) {
+                throw new IllegalArgumentException("duplicate binding: " + name);
+            }
+            table.set(name, LuaValues.toLua(value));
         }
 
         private static void check(String name) {

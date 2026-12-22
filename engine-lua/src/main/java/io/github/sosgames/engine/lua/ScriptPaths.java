@@ -28,6 +28,14 @@ public final class ScriptPaths {
         return base + ".lua";
     }
 
+    /** {@code a/b.lua} becomes {@code a/b/init.lua} (the folder-module fallback). */
+    public static String initFallback(String canonicalPath) {
+        if (canonicalPath != null && canonicalPath.endsWith(".lua")) {
+            return canonicalPath.substring(0, canonicalPath.length() - 4) + "/init.lua";
+        }
+        return canonicalPath;
+    }
+
     public static void check(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("script name");

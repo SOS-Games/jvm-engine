@@ -79,3 +79,5 @@ Register modules before `load` (or call `reload` after). `addModule` also instal
 ## Hot path
 
 Loading, `require`, and the console allocate. `LuaScript.call` goes through the LuaJ interpreter, which allocates, so do not call it from a draw loop. The instruction hook increments a counter and updates LuaJ's debug frame so a budget error can include a line number. It allocates when the budget trips.
+
+Dec 2026 Lua batch: Sandbox now captures the registration tables scripts return (engineHandlers, eventHandlers, interface) instead of only globals, falls back to init.lua when a bare module name is requested, and a script may declare extra modules (openmw.self) that are published before it runs. LuaScript.callEvent/hasEvent dispatch those handlers, and LuaHost.installInterface publishes a named interface table into every script environment as openmw.interfaces.<Name> so another script can call it. Nested function tables convert tolerantly to Java (a non-function entry logs and skips rather than dropping the whole table), and LuaObjectTable builds tables whose fields may be plain data or Java functions - the shape used for settings section objects.

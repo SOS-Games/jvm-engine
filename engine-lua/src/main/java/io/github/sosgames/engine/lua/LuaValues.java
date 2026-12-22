@@ -44,13 +44,37 @@ final class LuaValues {
         IdentityHashMap<LuaTable, Object> seen = new IdentityHashMap<>();
         ArrayList<Object> list = new ArrayList<>(n);
         for (int i = 1; i <= n; i++) {
-            list.add(fromLua(values.arg(i), seen, 0));
+            list.add(fromLua(values.arg(i), seen, 0, false));
         }
         return Collections.unmodifiableList(list);
     }
 
     static Object fromLua(LuaValue value) {
-        return fromLua(value, new IdentityHashMap<>(), 0);
+        return fromLua(value, new IdentityHashMap<>(), 0, false);
+    }
+
+    /**
+     * Like {@link #fromLua} but functions/userdata/threads nested inside tables become
+     * type-name markers. Used for script return values so a script may return a
+     * registration table ({@code {engineHandlers = {onUpdate = function() ... end}}})
+     * whose functions stay on the Lua side (dispatched through the raw tables the
+     * sandbox keeps) instead of failing the whole load.
+     */
+    static Object fromLuaTolerant(LuaValue value) {
+        return fromLua(value, new IdentityHashMap<>(), 0, true);
+    }
+
+    static List<Object> fromVarargsTolerant(Varargs values) {
+        int n = values.narg();
+        if (n <= 0) {
+            return List.of();
+        }
+        IdentityHashMap<LuaTable, Object> seen = new IdentityHashMap<>();
+        ArrayList<Object> list = new ArrayList<>(n);
+        for (int i = 1; i <= n; i++) {
+            list.add(fromLua(values.arg(i), seen, 0, true));
+        }
+        return Collections.unmodifiableList(list);
     }
 
     static Json.Value json(Object value) {
@@ -92,6 +116,23 @@ final class LuaValues {
             }
             return table;
         }
+        if (value instanceof LuaObjectTable objectTable) {
+            LuaValue existing = seen.get(objectTable);
+            if (existing != null) {
+                throw new IllegalArgumentException("cycle in Lua value");
+            }
+            LuaTable table = new LuaTable();
+            seen.put(objectTable, table);
+            for (Map.Entry<String, Object> entry : objectTable.entrySet()) {
+                Object field = entry.getValue();
+                if (field instanceof LuaFunction function) {
+                    table.set(entry.getKey(), Sandbox.toJavaFunction(function));
+                } else {
+                    table.set(entry.getKey(), toLua(field, seen, depth + 1));
+                }
+            }
+            return table;
+        }
         if (value instanceof Map<?, ?> map) {
             LuaValue existing = seen.get(map);
             if (existing != null) {
@@ -107,7 +148,7 @@ final class LuaValues {
         throw new IllegalArgumentException("cannot cross " + value.getClass().getName() + " into Lua");
     }
 
-    private static Object fromLua(LuaValue value, IdentityHashMap<LuaTable, Object> seen, int depth) {
+    private static Object fromLua(LuaValue value, IdentityHashMap<LuaTable, Object> seen, int depth, boolean tolerant) {
         if (value == null || value.isnil()) {
             return null;
         }
@@ -141,7 +182,7 @@ final class LuaValues {
                 ArrayList<Object> list = new ArrayList<>(n);
                 seen.put(table, list);
                 for (int i = 1; i <= n; i++) {
-                    list.add(fromLua(table.get(i), seen, depth + 1));
+                    list.add(fromLua(table.get(i), seen, depth + 1, tolerant));
                 }
                 return List.copyOf(list);
             }
@@ -154,9 +195,12 @@ final class LuaValues {
                     break;
                 }
                 key = next.arg1();
-                map.put(key.tojstring(), fromLua(next.arg(2), seen, depth + 1));
+                map.put(key.tojstring(), fromLua(next.arg(2), seen, depth + 1, tolerant));
             }
             return Map.copyOf(map);
+        }
+        if (tolerant && depth > 0) {
+            return "<" + value.typename() + ">";
         }
         throw new IllegalArgumentException("cannot cross " + value.typename() + " into Java");
     }

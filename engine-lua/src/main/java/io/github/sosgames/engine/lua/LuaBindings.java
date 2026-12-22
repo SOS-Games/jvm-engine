@@ -14,4 +14,12 @@ public interface LuaBindings {
 
     /** Nested table, for {@code game.player.health} style APIs. */
     void table(String name, Consumer<LuaBindings> nested);
+
+    /**
+     * Plain-data entry under an arbitrary string key (no identifier rule),
+     * for record stores keyed by record id ({@code races["Dark Elf"]}).
+     * The value must be data only (nil/boolean/number/string/List/Map);
+     * nested lists and maps convert recursively.
+     */
+    void entry(String name, Object value);
 }
