@@ -66,6 +66,35 @@ class LightSelectorTest {
     }
 
     @Test
+    void boxRankingUsesCenterDistanceOverRadius() {
+        // Box center (0,0,0), cap 1. Both lights inside the box.
+        // A: distSq 10000 / r 10 = 1000. B: distSq 40000 / r 100 = 400.
+        // OpenMW comparator (lightmanager.cpp:1115) prefers B.
+        LightSelector sel = new LightSelector(1);
+        Light[] lights = {
+            light(100f, 0f, 0f, 10f),
+            light(200f, 0f, 0f, 100f),
+        };
+        assertTrue(sel.select(lights, 2, true, -1000f, -10f, -10f, 1000f, 10f, 10f, 0f, 0f, 0f));
+        assertEquals(1, sel.pickedCount());
+        assertEquals(1, sel.pickedIndex(0));
+    }
+
+    @Test
+    void boxRankingPrefersCenterOverArrayOrder() {
+        // Cap 1, lights inside the box listed far-first: the one nearer
+        // the box center wins even though both tie at box distance 0.
+        LightSelector sel = new LightSelector(1);
+        Light[] lights = {
+            light(900f, 0f, 0f, 100f),
+            light(10f, 0f, 0f, 100f),
+        };
+        assertTrue(sel.select(lights, 2, true, -1000f, -10f, -10f, 1000f, 10f, 10f, 0f, 0f, 0f));
+        assertEquals(1, sel.pickedCount());
+        assertEquals(1, sel.pickedIndex(0));
+    }
+
+    @Test
     void tiesKeepEarlierLight() {
         LightSelector sel = new LightSelector(1);
         Light[] lights = {

@@ -3,10 +3,13 @@ package io.github.sosgames.engine.threed;
 /**
  * Allocation-free nearest-light picker. A light reaches a mesh when the
  * distance from its position to the mesh world AABB is at most twice its
- * radius (with no bounds, the distance to the given origin point). The
- * {@code maxLights} nearest reaching lights win: a candidate replaces the
- * current worst slot only when strictly nearer, so ties keep the earlier
- * light. Slot order after picking is slot order, not distance order.
+ * radius (with no bounds, the distance to the given origin point).
+ * Reaching lights rank by squared distance to the box center (or the
+ * origin point) divided by radius, so closer and larger lights win
+ * (components/sceneutil/lightmanager.cpp:1108-1116 @ f4bec41); the
+ * {@code maxLights} best-ranked win: a candidate replaces the current
+ * worst slot only when strictly better, so ties keep the earlier light.
+ * Slot order after picking is slot order, not rank order.
  *
  * <p>{@link #select} reports whether the pick changed since the last call,
  * so callers can skip re-uploading uniforms for an unchanged pick. Call
@@ -60,17 +63,25 @@ public final class LightSelector {
             if (reach <= 0f) {
                 continue;
             }
-            float d2;
+            float rank;
             if (haveBox) {
-                d2 = boxDistSq(light.x, light.y, light.z, minX, minY, minZ, maxX, maxY, maxZ);
+                float reachD2 = boxDistSq(light.x, light.y, light.z, minX, minY, minZ, maxX, maxY, maxZ);
+                if (reachD2 > reach * reach) {
+                    continue;
+                }
+                float dx = light.x - (minX + maxX) * 0.5f;
+                float dy = light.y - (minY + maxY) * 0.5f;
+                float dz = light.z - (minZ + maxZ) * 0.5f;
+                rank = (dx * dx + dy * dy + dz * dz) / light.radius;
             } else {
                 float dx = light.x - originX;
                 float dy = light.y - originY;
                 float dz = light.z - originZ;
-                d2 = dx * dx + dy * dy + dz * dz;
-            }
-            if (d2 > reach * reach) {
-                continue;
+                float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 > reach * reach) {
+                    continue;
+                }
+                rank = d2 / light.radius;
             }
             int worst = 0;
             for (int s = 1; s < max; s++) {
@@ -78,8 +89,8 @@ public final class LightSelector {
                     worst = s;
                 }
             }
-            if (d2 < pickD2[worst]) {
-                pickD2[worst] = d2;
+            if (rank < pickD2[worst]) {
+                pickD2[worst] = rank;
                 pickIdx[worst] = i;
             }
         }
