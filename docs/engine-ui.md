@@ -43,8 +43,7 @@ envelope; extra arguments are ignored.
 
 ## Classes today
 
-Pure models moved from jvm-mw in the engine split slice 1
-(jvm-mw phase 86):
+Pure models (no libGDX, no game types):
 
 - AspectFit: letterbox fit math for fullscreen images.
 - ConsoleText: console completion and history find.
@@ -60,15 +59,13 @@ Pure models moved from jvm-mw in the engine split slice 1
 All nine are free of libGDX and game types. Their unit
 tests run headless in this module.
 
-Moved in slice 2 (jvm-mw phase 87):
-
 - UiScale: GUI scale and tracked-window fraction math.
   Takes the engine-core `WindowRect` DTO. No libGDX.
 - KeyboardNavigation: keyboard focus engine in full. Pure
   rect-list core (Direction, RectEntry, switchFocus) plus
-  the Scene2D actor layer, merged back in slice 3.
+  the Scene2D actor layer.
 
-Moved in slice 3 (jvm-mw phase 88). Scene2D widgets. Art
+Scene2D widgets. Art
 arrives injected as drawables, regions, or skins. Generic
 constructors own no Texture: DynamicStatBar and
 BackgroundImage build their one-pixel textures lazily on
@@ -91,9 +88,7 @@ module's test fixtures, so games' headless tests can use
 it through Gradle test-fixtures variants. Exemptions for
 game overlay actors are by class simple name.
 
-Moved in slice 4 (jvm-mw phase 89): the window framework.
-Batch-next slice markers in the code are history notes;
-the behavior they describe is implemented and tested.
+The window framework:
 
 - UiScreen: one named screen on the stack.
 - UiStack: modal stack with pinned retained layer and
