@@ -2,19 +2,21 @@
 
 Shared GPLv3 modular Java engine for SOS-Games. Java 21, Gradle 9.3.1, libGDX 1.14.0.
 
-`engine-core` is the only required module. Games add only the optional modules they use. `jvm-mw`, `jvm-dungeon-crawler`, and the toon tank game take the 3D modules they need. `cygnus-engine` can depend on the 2D-safe modules and skip GL, 3D, and physics. The realistic renderer stays in `jvm-mw`; this engine supplies reusable rendering, physics, console, ECS, Lua, and mod-loading pieces.
+`engine-core` is the only required module. Games add only the optional modules they use. `jvm-mw`, `jvm-dungeon-crawler`, and the toon tank game take the 3D modules they need. `cygnus-engine` can depend on the 2D-safe modules and skip GL, 3D, and physics. The realistic renderer stays in `jvm-mw`; this engine supplies reusable rendering, physics, UI, console, ECS, Lua, and mod-loading pieces.
 
 ## Modules
 
 | Module | Depends on | 2D-safe | Role |
 | --- | --- | --- | --- |
-| `engine-core` | — | yes | Version, fixed timestep, profiler, debug vars |
+| `engine-core` | — | yes | Version, fixed timestep, profiler, debug vars, frame timing/probe, window rects |
 | `engine-console` | core | yes | Command registry, JSON results, headless CLI |
 | `engine-ecs` | core, console, [ashley](https://github.com/SOS-Games/ashley) | yes | Ashley ECS beside an existing scene graph |
 | `engine-lua` | core, console | yes | Sandboxed Lua 5.2 scripts |
 | `engine-mod` | lua, core, console | yes | Layered VFS, mod load order, Lua entry scripts |
-| `engine-gl` | core, console | no | Render-target descriptions and factory, shader variants, GL state cache, GPU timer ring, DDS parser, and texture cache |
-| `engine-3d` | gl, core, console | no | Flat render list, pass filter/sort/order, reversed-Z projection, frustum, light picking, and a directional shadow cascade |
+| `engine-procgen` | core, console | yes | Seeded 2D dungeon layouts (corridor and accretion) with headless console commands |
+| `engine-ui` | core, console, libGDX | yes | 2D widget tree and UI models: window chrome, dialogs, stat rows, console and debug-toggle shells, screen stack/fader; no GL, 3D, physics, ECS, or Lua dependency |
+| `engine-gl` | core, console | no | Render-target descriptions and factory, shader variants, GL state cache, texture cache, DDS parser and CPU DDS decoder, GPU timer ring with timestamp-query host |
+| `engine-3d` | gl, core, console | no | Flat render list, pass filter/sort/order, render step registry (latch + listener for step dumps), vertex layouts, reversed-Z projection, frustum, light picking, and a directional shadow cascade |
 | `engine-physics` | core, console, gdx-bullet | no | Bullet dynamics and collision worlds, per-actor capsules, kinematic platforms, and a kinematic character solver |
 
 Planned modules (`engine-ai`, `engine-toon`, `engine-editor`) are specified in [docs/architecture.md](docs/architecture.md). They are not subprojects yet.
@@ -35,6 +37,8 @@ dependencies {
     implementation "com.github.SOS-Games.jvm-engine:engine-ecs:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-lua:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-mod:0.1.0"
+    implementation "com.github.SOS-Games.jvm-engine:engine-procgen:0.1.0"
+    implementation "com.github.SOS-Games.jvm-engine:engine-ui:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-gl:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-3d:0.1.0"
     implementation "com.github.SOS-Games.jvm-engine:engine-physics:0.1.0"
@@ -54,7 +58,7 @@ Gradle substitutes those coordinates with the included build. `maven-publish` is
 ./gradlew :engine-console:run --args="engine.info"
 ```
 
-`run` adds the other starter modules to the classpath, so `ecs.stats`, `ecs.systems`, `ecs.entities`, `lua.stats`, `lua.scripts`, `lua.eval`, `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate`, `gl.timers`, `gl.textures`, `profile.sections`, `render.passes`, `lights.stats`, `shadows.stats`, `physics.stats`, `physics.bodies`, and `physics.raycast` answer too. Each command prints one JSON object and exits.
+`run` adds the other starter modules to the classpath, so `ecs.stats`, `ecs.systems`, `ecs.entities`, `lua.stats`, `lua.scripts`, `lua.eval`, `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate`, `gl.timers`, `gl.textures`, `profile.sections`, `render.passes`, `lights.stats`, `shadows.stats`, `physics.stats`, `physics.bodies`, and `physics.raycast` answer too. Each command prints one JSON object and exits. (`engine-ui` adds `ui.screens` and `ui.layout` once a game binds its probe.)
 
 ```bash
 ./gradlew :engine-console:run --args="lua.stats"
