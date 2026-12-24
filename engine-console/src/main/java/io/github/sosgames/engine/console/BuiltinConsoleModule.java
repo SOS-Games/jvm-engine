@@ -2,6 +2,8 @@ package io.github.sosgames.engine.console;
 
 import io.github.sosgames.engine.core.DebugVars;
 import io.github.sosgames.engine.core.EngineInfo;
+import io.github.sosgames.engine.core.FrameProbe;
+import io.github.sosgames.engine.core.FrameTimingCore;
 import io.github.sosgames.engine.core.SectionProfiler;
 
 import java.util.List;
@@ -24,6 +26,7 @@ public final class BuiltinConsoleModule implements ConsoleModule {
         registry.register(new EngineInfoCommand());
         registry.register(new DebugVarsCommand());
         registry.register(new SectionsCommand());
+        registry.register(new FrameCommand());
     }
 
     private static final class HelpCommand implements Command {
@@ -99,6 +102,71 @@ public final class BuiltinConsoleModule implements ConsoleModule {
             }
             return CommandResult.ok(Json.obj().put("vars", list));
         }
+    }
+
+    private static final class FrameCommand implements Command {
+        @Override
+        public String name() {
+            return "debug.frame";
+        }
+
+        @Override
+        public String description() {
+            return "Rolling 60-frame timing window (last frame per section)";
+        }
+
+        @Override
+        public CommandResult execute(List<String> args) {
+            return CommandResult.ok(describeFrame(FrameProbe.core()));
+        }
+    }
+
+    /**
+     * The rolling window from the bound timing core. Different
+     * source from profile.sections: cumulative totals since
+     * boot there, last-frame section times here. The frame
+     * total section itself is excluded from cpu.
+     */
+    static Json.Obj describeFrame(FrameTimingCore core) {
+        if (core == null) {
+            return Json.obj()
+                    .put("bound", false)
+                    .put("window", FrameTimingCore.WINDOW)
+                    .put("fps", 0.0)
+                    .put("frameMs", 0.0)
+                    .put("frameMaxMs", 0.0)
+                    .put("frameP95Ms", 0.0)
+                    .put("medianMs", 0.0)
+                    .put("worstFrameMs", 0.0)
+                    .put("worstSection", Json.obj().put("name", "").put("ms", 0.0))
+                    .put("hitchCount33", 0)
+                    .put("cpu", Json.arr());
+        }
+        Json.Arr cpu = Json.arr();
+        for (int i = 0; i < core.sectionCount(); i++) {
+            if (i == core.frameSection()) {
+                continue;
+            }
+            cpu.add(Json.obj()
+                    .put("name", core.sectionName(i))
+                    .put("ms", core.sectionMs(i))
+                    .put("calls", core.lastSectionCalls(i)));
+        }
+        int worst = core.worstFattestIndex();
+        return Json.obj()
+                .put("bound", true)
+                .put("window", core.windowSize())
+                .put("fps", core.fps())
+                .put("frameMs", core.frameMs())
+                .put("frameMaxMs", core.frameMaxMs())
+                .put("frameP95Ms", core.frameP95Ms())
+                .put("medianMs", core.medianMs())
+                .put("worstFrameMs", core.worstFrameMs())
+                .put("worstSection", Json.obj()
+                        .put("name", core.sectionName(worst))
+                        .put("ms", core.worstSectionMs(worst)))
+                .put("hitchCount33", core.hitchCount33())
+                .put("cpu", cpu);
     }
 
     private static final class SectionsCommand implements Command {

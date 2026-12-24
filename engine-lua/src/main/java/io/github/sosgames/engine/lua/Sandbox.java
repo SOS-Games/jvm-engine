@@ -105,10 +105,10 @@ final class Sandbox {
     static final class ScriptEnv {
         private final LuaHost host;
         private final String name;
-        private final Globals globals;
+        private Globals globals;
         private final BudgetState budget = new BudgetState();
-        private final LuaTable loaded;
-        private final LuaTable preload;
+        private LuaTable loaded;
+        private LuaTable preload;
         private final LuaValue loading = new LuaTable();
         private long lastUsed;
         // Registration returned by the chunk: {engineHandlers=, eventHandlers=, interface=, interfaceName=}.
@@ -121,6 +121,10 @@ final class Sandbox {
         private ScriptEnv(LuaHost host, String name) {
             this.host = host;
             this.name = name;
+            buildFull();
+        }
+
+        private void buildFull() {
             this.globals = new Globals();
             LuaC.install(globals);
             globals.undumper = null;

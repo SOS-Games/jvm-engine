@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Crosses data between Lua and Java. Functions, threads, and userdata stay on their own side. */
 final class LuaValues {
@@ -32,8 +33,31 @@ final class LuaValues {
         return LuaValue.varargsOf(values);
     }
 
+    // Top-level conversions of unchanged maps/lists are memoized by
+    // identity: binding installs repeat per script env and would
+    // otherwise reconvert the same record stores every time. Weak keys
+    // let dropped stores be collected.
+    private static final Map<Object, LuaValue> CONVERTED =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     static LuaValue toLua(Object value) {
+        if (value instanceof Map || value instanceof List) {
+            synchronized (CONVERTED) {
+                LuaValue cached = CONVERTED.get(value);
+                if (cached != null) {
+                    return cached;
+                }
+                LuaValue converted = toLua(value, new IdentityHashMap<>(), 0);
+                CONVERTED.put(value, converted);
+                return converted;
+            }
+        }
         return toLua(value, new IdentityHashMap<>(), 0);
+    }
+
+    /** Convert a plain value (or pass a {@link LuaValue} through unchanged). */
+    public static LuaValue toLuaValue(Object value) {
+        return toLua(value);
     }
 
     static List<Object> fromVarargs(Varargs values) {
@@ -87,6 +111,9 @@ final class LuaValues {
         }
         if (depth > MAX_DEPTH) {
             throw new IllegalArgumentException("value is nested too deeply");
+        }
+        if (value instanceof LuaValue lua) {
+            return lua;
         }
         if (value instanceof Boolean bool) {
             return LuaValue.valueOf(bool);

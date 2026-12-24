@@ -74,7 +74,7 @@ class DdsParserTest {
 
     @Test
     void zeroWidthImageIsNotUsable() {
-        DdsImage image = new DdsImage(0, 4, 1, false, 0, 4, java.util.List.of());
+        DdsImage image = new DdsImage(0, 4, 1, false, 0, 4, 0, 0, 0, 0, java.util.List.of());
         assertFalse(image.usable());
     }
 

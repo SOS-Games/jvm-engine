@@ -1,0 +1,20 @@
+plugins {
+    id 'java-test-fixtures'
+}
+
+description = "2D widget tree and UI models. 2D-safe. Plain models plus Scene2D widgets. No renderer, GL, 3D, physics, ECS, or Lua dependency."
+
+dependencies {
+    api project(":engine-core")
+    api project(":engine-console")
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    testImplementation "com.badlogicgames.gdx:gdx-backend-headless:$gdxVersion"
+    testImplementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    testFixturesImplementation "com.badlogicgames.gdx:gdx-backend-headless:$gdxVersion"
+    testFixturesImplementation "org.junit.jupiter:junit-jupiter:$junitVersion"
+}
+
+// Test fixtures (UiTestSupport) are consumed through Gradle
+// test-fixtures variants in composite builds. Publishing the
+// testFixtures component to Maven is deferred until a
+// non-composite consumer needs it.

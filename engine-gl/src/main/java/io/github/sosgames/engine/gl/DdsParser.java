@@ -37,10 +37,10 @@ public final class DdsParser {
         int pfFlags = buf.getInt();
         int fourCC = buf.getInt();
         int rgbBits = buf.getInt();
-        buf.getInt(); // rMask
-        buf.getInt(); // gMask
-        buf.getInt(); // bMask
-        buf.getInt(); // aMask
+        int rMask = buf.getInt();
+        int gMask = buf.getInt();
+        int bMask = buf.getInt();
+        int aMask = buf.getInt();
         buf.position(4 + headerSize);
 
         boolean compressed = (pfFlags & 0x4) != 0;
@@ -74,7 +74,8 @@ public final class DdsParser {
                 h = Math.max(1, h / 2);
             }
         }
-        return new DdsImage(width, height, mipMapCount, compressed, format, bpp, levels);
+        return new DdsImage(width, height, mipMapCount, compressed, format, bpp,
+            rMask, gMask, bMask, aMask, levels);
     }
 
     private static ByteBuffer copyLevel(ByteBuffer buf, int size) {

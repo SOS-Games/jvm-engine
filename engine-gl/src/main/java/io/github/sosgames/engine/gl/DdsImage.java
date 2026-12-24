@@ -9,7 +9,8 @@ import java.util.List;
  * buffers are direct so a backend can hand them straight to GL.
  * {@code format} is a GL compressed-format enum for DXT images and 0 for
  * uncompressed ones, where {@code bpp} (bytes per pixel) decides RGB
- * versus RGBA at upload.
+ * versus RGBA at upload, and the channel masks describe its layout
+ * for CPU-side decoding (see {@link DdsDecode}).
  */
 public final class DdsImage {
     /** DXT1 compressed format enum, as used by the upload path. */
@@ -25,16 +26,25 @@ public final class DdsImage {
     public final boolean compressed;
     public final int format;
     public final int bpp;
+    /** Channel masks from the pixel-format block; 0 for compressed images. */
+    public final int rMask;
+    public final int gMask;
+    public final int bMask;
+    public final int aMask;
     public final List<ByteBuffer> levels;
 
     public DdsImage(int width, int height, int mipMapCount, boolean compressed, int format, int bpp,
-                    List<ByteBuffer> levels) {
+                    int rMask, int gMask, int bMask, int aMask, List<ByteBuffer> levels) {
         this.width = width;
         this.height = height;
         this.mipMapCount = mipMapCount;
         this.compressed = compressed;
         this.format = format;
         this.bpp = bpp;
+        this.rMask = rMask;
+        this.gMask = gMask;
+        this.bMask = bMask;
+        this.aMask = aMask;
         this.levels = levels;
     }
 

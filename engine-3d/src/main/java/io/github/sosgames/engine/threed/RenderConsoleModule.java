@@ -22,6 +22,7 @@ public final class RenderConsoleModule implements ConsoleModule {
     @Override
     public void register(CommandRegistry registry) {
         registry.register(new PassesCommand());
+        registry.register(new StepsCommand());
         registry.register(new LightsCommand());
         registry.register(new ShadowsCommand());
     }
@@ -60,6 +61,22 @@ public final class RenderConsoleModule implements ConsoleModule {
                 .put("box", (double) shadow.halfSize())
                 .put("casters", casters)
                 .put("tris", tris);
+    }
+
+    static Json.Obj describeSteps(StepRegistry steps) {
+        Json.Arr arr = Json.arr();
+        if (steps != null) {
+            for (StepRegistry.Step step : steps.steps()) {
+                arr.add(Json.obj()
+                        .put("name", step.name())
+                        .put("target", step.target())
+                        .put("kind", step.kind()));
+            }
+        }
+        return Json.obj()
+                .put("bound", steps != null)
+                .put("dumped", steps != null && steps.isDumped())
+                .put("steps", arr);
     }
 
     static Json.Obj describe(RenderPipeline pipeline) {
@@ -104,6 +121,54 @@ public final class RenderConsoleModule implements ConsoleModule {
         public CommandResult execute(List<String> args) {
             return CommandResult.ok(describeShadows(ShadowProbe.shadow(), ShadowProbe.lastEnabled(),
                 ShadowProbe.lastCasters(), ShadowProbe.lastTris()));
+        }
+    }
+
+    private static final class StepsCommand implements Command {
+        @Override
+        public String name() {
+            return "render.steps";
+        }
+
+        @Override
+        public String description() {
+            return "Registered render steps; render.steps dump on|off or step <name> queues captures";
+        }
+
+        @Override
+        public CommandResult execute(List<String> args) {
+            StepRegistry steps = RenderProbe.steps();
+            if (args.isEmpty() || "list".equals(args.get(0))) {
+                return CommandResult.ok(describeSteps(steps));
+            }
+            if ("dump".equals(args.get(0))) {
+                if (args.size() < 2 || !("on".equals(args.get(1)) || "off".equals(args.get(1)))) {
+                    return CommandResult.fail("usage: render.steps dump on|off");
+                }
+                if ("on".equals(args.get(1))) {
+                    if (steps != null) {
+                        steps.queueDump();
+                    }
+                    return CommandResult.ok(Json.obj()
+                            .put("queued", steps != null)
+                            .put("dumped", steps != null && steps.isDumped()));
+                }
+                if (steps != null) {
+                    steps.cancelDump();
+                }
+                return CommandResult.ok(Json.obj().put("queued", false));
+            }
+            if ("step".equals(args.get(0))) {
+                if (args.size() < 2) {
+                    return CommandResult.fail("usage: render.steps step <name>");
+                }
+                String stepName = args.get(1);
+                if (steps == null || !steps.queueStep(stepName)) {
+                    return CommandResult.fail("unknown step: " + stepName);
+                }
+                return CommandResult.ok(Json.obj().put("queued", true).put("name", stepName));
+            }
+            return CommandResult.fail("usage: render.steps [list|dump on|dump off|step <name>]");
         }
     }
 

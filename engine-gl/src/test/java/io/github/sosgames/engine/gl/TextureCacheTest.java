@@ -72,7 +72,7 @@ class TextureCacheTest {
         assertEquals(1, backend.uploads);
         assertEquals(1, cache.count());
         assertEquals(64, cache.bytes());
-        assertEquals(0, cache.texture("zero.dds", new DdsImage(0, 4, 1, false, 0, 4, List.of())));
+        assertEquals(0, cache.texture("zero.dds", new DdsImage(0, 4, 1, false, 0, 4, 0, 0, 0, 0, List.of())));
         assertEquals(1, backend.uploads);
     }
 
@@ -170,7 +170,7 @@ class TextureCacheTest {
 
     private static DdsImage image(int dataBytes) {
         ByteBuffer level = ByteBuffer.allocateDirect(dataBytes);
-        return new DdsImage(4, 4, 1, false, 0, 4, List.of(level));
+        return new DdsImage(4, 4, 1, false, 0, 4, 0, 0, 0, 0, List.of(level));
     }
 
     private static final class FakeBackend implements TextureBackend {

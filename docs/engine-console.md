@@ -18,6 +18,7 @@ Package `io.github.sosgames.engine.console`. Depends on `engine-core` only. 2D-s
 | `engine.info` | `name`, `version`, `gdx` |
 | `debug.vars` | `vars[]` from `DebugVars.shared()` |
 | `profile.sections` | `depth`, `sections[]` of `{name, nanos, calls}` from `SectionProfiler.shared()` |
+| `debug.frame` | Rolling 60-frame window from the bound `FrameTimingCore`: `fps`, `frameMs`, `frameMaxMs`, `frameP95Ms`, `medianMs`, `worstFrameMs`, `worstSection`, `hitchCount33`, `cpu[]` of last-frame `{name, ms, calls}`. Unbound reports zeros. Distinct source from `profile.sections`: cumulative totals there, last-frame times here |
 
 Other modules add commands by shipping `META-INF/services/io.github.sosgames.engine.console.ConsoleModule`. Do not make `engine-console` compile against those modules.
 

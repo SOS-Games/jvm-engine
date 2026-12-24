@@ -108,6 +108,40 @@ class CommandRegistryTest {
         assertThrows(IllegalArgumentException.class, () -> registry.register(new EchoCommand()));
     }
 
+    @Test
+    void frameUnboundReportsZeros() {
+        io.github.sosgames.engine.core.FrameProbe.bind(null);
+        Json.Obj data = ((Json.Obj) Json.parse(boot().execute("debug.frame").json())).obj("data");
+        assertFalse(data.bool("bound"));
+        assertEquals(60, data.lng("window"));
+        assertEquals(0, data.arr("cpu").size());
+        assertEquals("", data.obj("worstSection").str("name"));
+    }
+
+    @Test
+    void frameBoundReportsLastFrameSections() {
+        io.github.sosgames.engine.core.FrameTimingCore core =
+                new io.github.sosgames.engine.core.FrameTimingCore(
+                        new String[] {"update", "render", "frame"}, 2);
+        io.github.sosgames.engine.core.FrameProbe.bind(core);
+        try {
+            core.beginFrame();
+            core.recordSectionNs(0, 2_000_000L);
+            core.recordSectionNs(1, 5_000_000L);
+            core.endFrame();
+            Json.Obj data = ((Json.Obj) Json.parse(boot().execute("debug.frame").json())).obj("data");
+            assertTrue(data.bool("bound"));
+            assertEquals(2, data.arr("cpu").size());
+            Json.Obj update = (Json.Obj) data.arr("cpu").get(0);
+            assertEquals("update", update.str("name"));
+            assertEquals(2.0, ((Json.Num) update.get("ms")).asDouble(), 0.001);
+            assertEquals(1, update.lng("calls"));
+            assertEquals("render", data.obj("worstSection").str("name"));
+        } finally {
+            io.github.sosgames.engine.core.FrameProbe.bind(null);
+        }
+    }
+
     private static CommandRegistry boot() {
         CommandRegistry registry = new CommandRegistry();
         new BuiltinConsoleModule().register(registry);

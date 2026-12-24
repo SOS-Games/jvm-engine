@@ -29,6 +29,7 @@ engine-procgen → engine-core, engine-console
 engine-gl      → engine-core, engine-console
 engine-3d      → engine-gl, engine-core, engine-console
 engine-physics → engine-core, engine-console, gdx-bullet
+engine-ui      → engine-core, engine-console
 ```
 
 `ashley` is not a module. It is the Apache-2.0 fork [SOS-Games/ashley](https://github.com/SOS-Games/ashley) (`com.github.SOS-Games:ashley`, pinned `sos` commit, JitPack). A sibling `../ashley` checkout replaces that pin; `../ashley-fork` is used only when `../ashley` is absent. See [engine-ecs.md](engine-ecs.md). The jar carries Ashley's `LICENSE` and `NOTICE` (Stefan Bachmann and contributors).
@@ -44,6 +45,7 @@ engine-physics → engine-core, engine-console, gdx-bullet
 | `engine-gl` | no | `gl.timers` (`dropped` counts expired slots), `gl.textures` | Targets and target factory, shader-variant preprocessor, state cache, GPU timer ring, DDS parser, texture cache |
 | `engine-3d` | no | `render.passes` (with last selected counts), `lights.stats`, `shadows.stats` | Flat render list, pass filter/sort, ordered passes, reversed-Z projection, frustum, light picking, directional shadow cascade |
 | `engine-physics` | no | `physics.stats`, `physics.bodies`, `physics.raycast` | Bullet dynamics world, per-actor capsules, kinematic platforms, and a kinematic character solver. Not 2D-safe |
+| `engine-ui` | yes | `ui.screens`, `ui.layout` | 2D widget tree: pure models, Scene2D widgets, window framework over a rect store |
 
 `cygnus-engine` may depend on `engine-core`, `engine-console`, `engine-ecs`, `engine-lua`, `engine-mod`, and the future 2D-safe modules. It must not take `engine-gl`, `engine-3d`, `engine-physics`, or `engine-toon`.
 
@@ -53,7 +55,6 @@ Not subprojects yet. Boundaries if you add one:
 
 | Module | May depend on | Must not depend on | Boundary |
 | --- | --- | --- | --- |
-| `engine-ui` | `engine-core`, `engine-console` | `engine-gl`, `engine-3d`, `engine-physics` | 2D widget tree. libGDX Scene2D is allowed. No renderer module. |
 | `engine-ai` | `engine-core`, `engine-console`, `engine-ecs` | `engine-gl`, `engine-3d`, `engine-physics` | 2D/3D-agnostic decisions. Reads ECS or plain data. Does not know about meshes or cameras. |
 | `engine-toon` | `engine-3d` (and its transitive modules) | `engine-physics`, `engine-ui` | Toon shading on the 3D pass pipeline. Shader variants go through `engine-gl`. Not the realistic renderer. |
 | `engine-editor` | `engine-ui`, `engine-console`, `engine-core` | `engine-gl`, `engine-3d`, `engine-physics` | Editor shell. A 3D viewport stays in the game that already wires `engine-3d`. |

@@ -17,7 +17,7 @@ Shared GPLv3 modular Java engine for SOS-Games. Java 21, Gradle 9.3.1, libGDX 1.
 | `engine-3d` | gl, core, console | no | Flat render list, pass filter/sort/order, reversed-Z projection, frustum, light picking, and a directional shadow cascade |
 | `engine-physics` | core, console, gdx-bullet | no | Bullet dynamics and collision worlds, per-actor capsules, kinematic platforms, and a kinematic character solver |
 
-Planned modules (`engine-ui`, `engine-ai`, `engine-procgen`, `engine-toon`, `engine-editor`) are specified in [docs/architecture.md](docs/architecture.md). They are not subprojects yet.
+Planned modules (`engine-ai`, `engine-toon`, `engine-editor`) are specified in [docs/architecture.md](docs/architecture.md). They are not subprojects yet.
 
 ## Composite build
 
