@@ -41,7 +41,7 @@ engine-ui      → engine-core, engine-console
 | `engine-ecs` | yes | `ecs.stats`, `ecs.systems`, `ecs.entities` | Ashley ECS beside a scene graph |
 | `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
-| `engine-procgen` | yes | `procgen.styles`, `procgen.dungeon`, `procgen.stats` | Seeded dungeon layouts (corridor, accretion), placements, ASCII maps |
+| `engine-procgen` | yes | `procgen.styles`, `procgen.dungeon`, `procgen.stats` | Seeded dungeon layouts (corridor, accretion, template-stitch), placements, ASCII maps |
 | `engine-gl` | no | `gl.timers` (`dropped` counts expired slots), `gl.textures` | Targets and target factory, shader-variant preprocessor, state cache, GPU timer ring, DDS parser, texture cache |
 | `engine-3d` | no | `render.passes` (with last selected counts), `lights.stats`, `shadows.stats` | Flat render list, pass filter/sort, ordered passes, reversed-Z projection, frustum, light picking, directional shadow cascade |
 | `engine-physics` | no | `physics.stats`, `physics.bodies`, `physics.raycast` | Bullet dynamics world, per-actor capsules, kinematic platforms, and a kinematic character solver. Not 2D-safe |

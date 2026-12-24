@@ -1,0 +1,35 @@
+{
+  "id": "synthetic_hall_cross_01",
+  "width": 9,
+  "height": 7,
+  "roles": ["normal", "junction"],
+  "weight": 2,
+  "allowRotate": true,
+  "allowMirror": false,
+  "legend": {
+    "#": { "floor": "WALL" },
+    ".": { "floor": "ROOM_FLOOR" },
+    "D": { "floor": "DOOR" },
+    "~": { "floor": "WATER", "flags": ["NO_SPAWN", "NO_HAZARD"] },
+    "O": { "floor": "ROOM_FLOOR", "ceiling": "EMPTY", "flags": ["OPEN_CEILING", "NO_HAZARD"] }
+  },
+  "rows": [
+    "####D####",
+    "#.......#",
+    "#..O~O..#",
+    "D.......D",
+    "#..O~O..#",
+    "#.......#",
+    "####D####"
+  ],
+  "connectors": [
+    { "id": "n", "edge": "NORTH", "offset": 4, "width": 1, "required": false },
+    { "id": "s", "edge": "SOUTH", "offset": 4, "width": 1, "required": false },
+    { "id": "w", "edge": "WEST",  "offset": 3, "width": 1, "required": false },
+    { "id": "e", "edge": "EAST",  "offset": 3, "width": 1, "required": false }
+  ],
+  "subroomSlots": [
+    { "id": "center_nook", "x": 2, "y": 2, "width": 5, "height": 3, "role": "nook", "optional": true }
+  ],
+  "metadata": {}
+}

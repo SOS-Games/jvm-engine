@@ -10,6 +10,11 @@ public final class SeededRandom {
         this.random = new Random(seed);
     }
 
+    /** A stream derived from a run seed, a stream name, and a floor index. See {@link SeedStreams}. */
+    public static SeededRandom forStream(long runSeed, String streamName, int floorIndex) {
+        return SeedStreams.forStream(runSeed, streamName, floorIndex);
+    }
+
     public int nextInt(int bound) {
         return random.nextInt(bound);
     }

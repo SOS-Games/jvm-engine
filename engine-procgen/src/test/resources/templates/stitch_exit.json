@@ -1,0 +1,24 @@
+{
+  "id": "stitch_exit",
+  "width": 7,
+  "height": 5,
+  "roles": ["exit"],
+  "weight": 1,
+  "allowRotate": true,
+  "allowMirror": true,
+  "legend": {
+    "#": { "floor": "WALL" },
+    ".": { "floor": "ROOM_FLOOR" },
+    "D": { "floor": "DOOR" }
+  },
+  "rows": [
+    "#######",
+    "#.....#",
+    "D.....#",
+    "#.....#",
+    "#######"
+  ],
+  "connectors": [
+    { "id": "w", "edge": "WEST", "offset": 2, "width": 1 }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "stitch_nook",
+  "width": 3,
+  "height": 1,
+  "roles": ["nook"],
+  "weight": 1,
+  "allowRotate": false,
+  "allowMirror": false,
+  "legend": {
+    ".": { "floor": "ROOM_FLOOR", "flags": ["PROTECTED"] }
+  },
+  "rows": ["..."]
+}

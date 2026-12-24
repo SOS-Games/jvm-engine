@@ -2,7 +2,9 @@ package io.github.sosgames.engine.procgen.dungeon.common;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** A carved rectangle. Center uses integer division, so a 3×3 room sits on its middle tile. */
 public final class Room {
@@ -18,12 +20,18 @@ public final class Room {
     /** Interior rectangles. A plain room has one. An L, T, or plus has several. */
     private final int[][] parts;
     private final List<Integer> corridorIds = new ArrayList<>();
+    private final Set<String> tags;
 
     public Room(int id, int x, int y, int width, int height) {
         this(id, x, y, width, height, false, false);
     }
 
     public Room(int id, int x, int y, int width, int height, boolean secret, boolean locked) {
+        this(id, x, y, width, height, secret, locked, Set.of());
+    }
+
+    public Room(int id, int x, int y, int width, int height, boolean secret, boolean locked,
+            Set<String> tags) {
         this.id = id;
         this.x = x;
         this.y = y;
@@ -34,9 +42,14 @@ public final class Room {
         this.secret = secret;
         this.locked = locked;
         this.parts = new int[][] {{x, y, width, height}};
+        this.tags = tags == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(tags));
     }
 
     public Room(int id, int[][] parts, boolean secret, boolean locked) {
+        this(id, parts, secret, locked, Set.of());
+    }
+
+    public Room(int id, int[][] parts, boolean secret, boolean locked, Set<String> tags) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
@@ -61,6 +74,16 @@ public final class Room {
         this.centerY = y + height / 2;
         this.secret = secret;
         this.locked = locked;
+        this.tags = tags == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(tags));
+    }
+
+    /** Caller-defined role labels such as {@code "start"} or {@code "exit"}. Empty by default. */
+    public Set<String> tags() {
+        return tags;
+    }
+
+    public boolean hasTag(String tag) {
+        return tags.contains(tag);
     }
 
     public int[][] parts() {

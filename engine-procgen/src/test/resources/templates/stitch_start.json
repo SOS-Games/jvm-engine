@@ -1,0 +1,25 @@
+{
+  "id": "stitch_start",
+  "width": 7,
+  "height": 5,
+  "roles": ["start"],
+  "weight": 1,
+  "allowRotate": true,
+  "allowMirror": true,
+  "legend": {
+    "#": { "floor": "WALL" },
+    ".": { "floor": "ROOM_FLOOR" },
+    "D": { "floor": "DOOR" }
+  },
+  "rows": [
+    "#######",
+    "#.....#",
+    "D.....D",
+    "#.....#",
+    "#######"
+  ],
+  "connectors": [
+    { "id": "w", "edge": "WEST", "offset": 2, "width": 1 },
+    { "id": "e", "edge": "EAST", "offset": 2, "width": 1 }
+  ]
+}
