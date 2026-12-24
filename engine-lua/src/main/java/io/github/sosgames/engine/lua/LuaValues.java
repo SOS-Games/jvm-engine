@@ -33,26 +33,76 @@ final class LuaValues {
         return LuaValue.varargsOf(values);
     }
 
-    // Top-level conversions of unchanged maps/lists are memoized by
-    // identity: binding installs repeat per script env and would
-    // otherwise reconvert the same record stores every time. Weak keys
-    // let dropped stores be collected.
-    private static final Map<Object, LuaValue> CONVERTED =
+    // Conversions of unchanged maps/lists are memoized by identity:
+    // binding installs repeat per script env and would otherwise
+    // reconvert the same record stores every time. Identity keys matter:
+    // a large stored table hashes and compares over every entry, which
+    // costs as much as reconverting it. Weak keys let dropped stores be
+    // collected.
+    private static final class IdentityWeakKey extends java.lang.ref.WeakReference<Object> {
+        private final int hash;
+
+        IdentityWeakKey(Object referent) {
+            super(referent);
+            this.hash = System.identityHashCode(referent);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof IdentityWeakKey that && get() != null && get() == that.get();
+        }
+    }
+
+    private static final Map<IdentityWeakKey, LuaValue> CONVERTED =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     static LuaValue toLua(Object value) {
         if (value instanceof Map || value instanceof List) {
             synchronized (CONVERTED) {
-                LuaValue cached = CONVERTED.get(value);
+                LuaValue cached = CONVERTED.get(new IdentityWeakKey(value));
                 if (cached != null) {
                     return cached;
                 }
                 LuaValue converted = toLua(value, new IdentityHashMap<>(), 0);
-                CONVERTED.put(value, converted);
+                CONVERTED.put(new IdentityWeakKey(value), converted);
                 return converted;
             }
         }
         return toLua(value, new IdentityHashMap<>(), 0);
+    }
+
+    // Nested maps/lists memoize too: a stored section value (for example a
+    // mod's large data table) converts once, then each repeat read returns
+    // a shallow copy of the cached table instead of reconverting every
+    // entry. The copy keeps top-level mutations script-local; deeper
+    // tables stay shared, as they already were for top-level hits.
+    private static LuaValue memoGet(Object value) {
+        synchronized (CONVERTED) {
+            return CONVERTED.get(new IdentityWeakKey(value));
+        }
+    }
+
+    private static void memoPut(Object value, LuaValue converted) {
+        synchronized (CONVERTED) {
+            CONVERTED.putIfAbsent(new IdentityWeakKey(value), converted);
+        }
+    }
+
+    private static LuaValue shallowCopy(LuaValue value) {
+        if (!(value instanceof LuaTable table)) {
+            return value;
+        }
+        LuaTable copy = new LuaTable();
+        LuaValue[] keys = table.keys();
+        for (LuaValue key : keys) {
+            copy.rawset(key, table.rawget(key));
+        }
+        return copy;
     }
 
     /** Convert a plain value (or pass a {@link LuaValue} through unchanged). */
@@ -132,6 +182,10 @@ final class LuaValues {
             return LuaValue.valueOf(text);
         }
         if (value instanceof List<?> list) {
+            LuaValue hit = memoGet(list);
+            if (hit != null) {
+                return shallowCopy(hit);
+            }
             LuaValue existing = seen.get(list);
             if (existing != null) {
                 throw new IllegalArgumentException("cycle in Lua value");
@@ -141,9 +195,14 @@ final class LuaValues {
             for (int i = 0; i < list.size(); i++) {
                 table.set(i + 1, toLua(list.get(i), seen, depth + 1));
             }
+            memoPut(list, table);
             return table;
         }
         if (value instanceof LuaObjectTable objectTable) {
+            LuaValue hit = memoGet(objectTable);
+            if (hit != null) {
+                return shallowCopy(hit);
+            }
             LuaValue existing = seen.get(objectTable);
             if (existing != null) {
                 throw new IllegalArgumentException("cycle in Lua value");
@@ -158,9 +217,14 @@ final class LuaValues {
                     table.set(entry.getKey(), toLua(field, seen, depth + 1));
                 }
             }
+            memoPut(objectTable, table);
             return table;
         }
         if (value instanceof Map<?, ?> map) {
+            LuaValue hit = memoGet(map);
+            if (hit != null) {
+                return shallowCopy(hit);
+            }
             LuaValue existing = seen.get(map);
             if (existing != null) {
                 throw new IllegalArgumentException("cycle in Lua value");
@@ -170,6 +234,7 @@ final class LuaValues {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 table.set(toLua(entry.getKey(), seen, depth + 1), toLua(entry.getValue(), seen, depth + 1));
             }
+            memoPut(map, table);
             return table;
         }
         throw new IllegalArgumentException("cannot cross " + value.getClass().getName() + " into Lua");

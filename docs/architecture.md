@@ -39,7 +39,7 @@ engine-ui      → engine-core, engine-console
 | `engine-core` | yes | none (no console dependency) | Build info, fixed timestep, section profiler, debug vars |
 | `engine-console` | yes | `help`, `engine.info`, `debug.vars`, `profile.sections` | Registry, JSON, headless CLI |
 | `engine-ecs` | yes | `ecs.stats`, `ecs.systems`, `ecs.entities` | Ashley ECS beside a scene graph |
-| `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
+| `engine-lua` | yes | `lua.stats`, `lua.scripts`, `lua.startup`, `lua.profile`, `lua.errors`, `lua.eval` | Sandboxed Lua 5.2. Games bind their own APIs |
 | `engine-mod` | yes | `mod.list`, `mod.resolve`, `mod.conflicts`, `mod.validate` | Layered VFS, mod load order, Lua entry scripts |
 | `engine-procgen` | yes | `procgen.styles`, `procgen.dungeon`, `procgen.stats` | Seeded dungeon layouts (corridor, accretion, template-stitch), placements, ASCII maps |
 | `engine-gl` | no | `gl.timers` (`dropped` counts expired slots), `gl.textures` | Targets and target factory, shader-variant preprocessor, state cache, GPU timer ring, DDS parser, texture cache |

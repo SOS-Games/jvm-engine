@@ -1,7 +1,9 @@
 package io.github.sosgames.engine.lua;
 
 import org.luaj.vm2.Globals;
+import org.luaj.vm2.LuaClosure;
 import org.luaj.vm2.LuaError;
+import org.luaj.vm2.Prototype;
 import org.luaj.vm2.LuaString;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -102,6 +104,67 @@ final class Sandbox {
         return c >= '0' && c <= '9';
     }
 
+    /**
+     * Immutable template built once per host registration shape. Later envs
+     * link to it with {@code __index} instead of reinstalling every library
+     * and module: global writes land in the instance table, reads fall
+     * through to the shared base. The small standard library tables are
+     * shallow-cloned per env (a {@code __newindex} seal cannot protect
+     * existing keys), so a script patching {@code string.byte} changes only
+     * its own copy. Module root tables are shallow-cloned per env too (so
+     * per-script leaves such as {@code openmw.self} stay isolated); module
+     * leaf tables stay shared.
+     */
+    static final class SharedBase {
+        private static final String[] LIBRARIES = {"string", "table", "math", "bit32"};
+
+        private final LuaTable base = new LuaTable();
+        private final LuaTable loadedSeed = new LuaTable();
+        private final java.util.List<String> moduleRoots;
+        private final int functionCount;
+        private final int moduleCount;
+
+        private SharedBase(LuaTable templateLoaded, LuaHost host) {
+            this.functionCount = host.functions().size();
+            this.moduleCount = host.modules().size();
+            java.util.LinkedHashSet<String> roots = new java.util.LinkedHashSet<>();
+            roots.add("openmw");
+            for (LuaApiModule module : host.modules()) {
+                roots.add(module.name().split("\\.", -1)[0]);
+            }
+            this.moduleRoots = java.util.List.copyOf(roots);
+            for (LuaValue key : templateLoaded.keys()) {
+                String name = key.tojstring();
+                if (!name.equals("package") && !name.equals("os") && !name.equals("debug")) {
+                    loadedSeed.rawset(key, templateLoaded.rawget(key));
+                }
+            }
+        }
+
+        static SharedBase snapshot(Globals template, LuaTable templateLoaded, LuaHost host) {
+            SharedBase shared = new SharedBase(templateLoaded, host);
+            for (LuaValue key : template.keys()) {
+                String name = key.tojstring();
+                switch (name) {
+                    case "_G", "_ENV", "package", "print", "load", "loadstring",
+                            "require", "os", "debug", "dofile", "loadfile" -> {
+                        // Per-env values, (re)installed by buildLinked.
+                    }
+                    default -> shared.base.rawset(key, template.rawget(key));
+                }
+            }
+            return shared;
+        }
+
+        int functionCount() {
+            return functionCount;
+        }
+
+        int moduleCount() {
+            return moduleCount;
+        }
+    }
+
     static final class ScriptEnv {
         private final LuaHost host;
         private final String name;
@@ -121,7 +184,86 @@ final class Sandbox {
         private ScriptEnv(LuaHost host, String name) {
             this.host = host;
             this.name = name;
-            buildFull();
+            SharedBase shared = host.sharedBaseIfCurrent();
+            if (shared == null) {
+                buildFull();
+                shared = SharedBase.snapshot(globals, loaded, host);
+                host.rememberSharedBase(shared);
+                // The template script runs against clones too, so its writes
+                // cannot pollute the masters later envs clone from.
+                cloneLibraries(shared);
+            } else {
+                buildLinked(shared);
+            }
+        }
+
+        private void cloneLibraries(SharedBase shared) {
+            for (String lib : SharedBase.LIBRARIES) {
+                LuaValue master = shared.base.rawget(lib);
+                if (master.istable()) {
+                    LuaTable clone = new LuaTable();
+                    LuaTable source = master.checktable();
+                    for (LuaValue key : source.keys()) {
+                        clone.rawset(key, source.rawget(key));
+                    }
+                    globals.rawset(lib, clone);
+                }
+            }
+        }
+
+        /** Env linked to the shared base: only per-instance state is installed. */
+        private void buildLinked(SharedBase shared) {
+            this.globals = new Globals();
+            LuaC.install(globals);
+            globals.undumper = null;
+
+            LuaTable packageTable = new LuaTable();
+            loaded = new LuaTable();
+            preload = new LuaTable();
+            packageTable.set("loaded", loaded);
+            packageTable.set("preload", preload);
+            globals.set("package", packageTable);
+            loaded.set("package", packageTable);
+            for (LuaValue key : shared.loadedSeed.keys()) {
+                loaded.rawset(key, shared.loadedSeed.rawget(key));
+            }
+
+            LuaTable meta = new LuaTable();
+            meta.rawset("__index", shared.base);
+            globals.setmetatable(meta);
+            globals.rawset("_G", globals);
+            globals.rawset("_ENV", globals);
+            cloneLibraries(shared);
+            for (String root : shared.moduleRoots) {
+                LuaValue sharedRoot = shared.base.rawget(root);
+                if (sharedRoot.istable()) {
+                    LuaTable clone = new LuaTable();
+                    LuaTable source = sharedRoot.checktable();
+                    for (LuaValue key : source.keys()) {
+                        clone.rawset(key, source.rawget(key));
+                    }
+                    globals.rawset(root, clone);
+                }
+            }
+
+            installOs();
+            globals.set("dofile", LuaValue.NIL);
+            globals.set("loadfile", LuaValue.NIL);
+            TextLoad load = new TextLoad(globals);
+            globals.set("load", load);
+            globals.set("loadstring", load);
+            globals.set("print", new PrintFunc(host, globals, name));
+
+            BudgetHook hook = new BudgetHook(budget);
+            hook.call(LuaValue.NIL, globals);
+            globals.set("debug", LuaValue.NIL);
+            loaded.set("debug", LuaValue.NIL);
+
+            globals.set("require", new RequireFunc());
+            globals.finder = filename -> null;
+            globals.STDIN = new ByteArrayInputStream(new byte[0]);
+            globals.STDOUT = new PrintStream(OutputStream.nullOutputStream());
+            globals.STDERR = new PrintStream(OutputStream.nullOutputStream());
         }
 
         private void buildFull() {
@@ -209,11 +351,47 @@ final class Sandbox {
             return LuaValues.fromLuaTolerant(globals.get(global));
         }
 
+        // Load-split timings for ScriptLoadStats (compile vs chunk exec).
+        private long lastCompileNs;
+        private long lastExecNs;
+        private Prototype lastCompiled;
+
+        long lastCompileNs() {
+            return lastCompileNs;
+        }
+
+        long lastExecNs() {
+            return lastExecNs;
+        }
+
+        Prototype lastCompiledPrototype() {
+            return lastCompiled;
+        }
+
         List<Object> run(String source) {
+            long compileStart = System.nanoTime();
             LuaValue chunk = globals.load(new StringReader(source), "@" + name, globals);
-            Varargs raw = chunk.invoke();
-            captureRegistration(raw.arg1());
-            return LuaValues.fromVarargsTolerant(raw);
+            lastCompileNs = System.nanoTime() - compileStart;
+            lastCompiled = chunk instanceof LuaClosure closure ? closure.p : null;
+            return invokeChunk(chunk);
+        }
+
+        /** Run an already-compiled chunk in this env (prototype cache hit; no compile time). */
+        List<Object> runCompiled(Prototype prototype) {
+            lastCompileNs = 0L;
+            lastCompiled = prototype;
+            return invokeChunk(new LuaClosure(prototype, globals));
+        }
+
+        private List<Object> invokeChunk(LuaValue chunk) {
+            long execStart = System.nanoTime();
+            try {
+                Varargs raw = chunk.invoke();
+                captureRegistration(raw.arg1());
+                return LuaValues.fromVarargsTolerant(raw);
+            } finally {
+                lastExecNs = System.nanoTime() - execStart;
+            }
         }
 
         List<Object> call(String function, Object[] args) {
@@ -399,11 +577,28 @@ final class Sandbox {
                         return result.isnil() ? LuaValue.TRUE : result;
                     });
                 }
+                Prototype cachedModule = host.compiledPrototype(path);
+                if (cachedModule != null) {
+                    final Prototype cachedHit = cachedModule;
+                    return finish(raw, path, () -> {
+                        LuaValue result = new LuaClosure(cachedHit, globals).invoke().arg1();
+                        return result.isnil() ? LuaValue.TRUE : result;
+                    });
+                }
                 String source = host.resolver().resolve(path);
                 String foundPath = path;
                 if (source == null) {
                     // Folder module: <path>.lua wins, then <path>/init.lua.
                     foundPath = ScriptPaths.initFallback(path);
+                    cachedModule = host.compiledPrototype(foundPath);
+                    if (cachedModule != null) {
+                        final Prototype cachedFound = cachedModule;
+                        final String cachedPath = foundPath;
+                        return finish(raw, cachedPath, () -> {
+                            LuaValue result = new LuaClosure(cachedFound, globals).invoke().arg1();
+                            return result.isnil() ? LuaValue.TRUE : result;
+                        });
+                    }
                     source = host.resolver().resolve(foundPath);
                 }
                 if (source == null) {
@@ -413,6 +608,10 @@ final class Sandbox {
                 final String chunkSource = source;
                 return finish(raw, foundPath, () -> {
                     LuaValue chunk = globals.load(new StringReader(chunkSource), "@" + chunkPath, globals);
+                    if (chunk instanceof LuaClosure closure) {
+                        host.putCompiledPrototype(chunkPath, closure.p);
+                        host.putCompiledPrototype(path, closure.p);
+                    }
                     LuaValue result = chunk.invoke().arg1();
                     return result.isnil() ? LuaValue.TRUE : result;
                 });

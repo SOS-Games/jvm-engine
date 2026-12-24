@@ -9,6 +9,7 @@ import java.util.List;
 public final class LuaScript {
     private final LuaHost host;
     private final String name;
+    private final String path;
     private Sandbox.ScriptEnv env;
     private List<Object> returns;
     private long instructions;
@@ -18,14 +19,24 @@ public final class LuaScript {
     private int lastLine = -1;
 
     LuaScript(LuaHost host, String name, Sandbox.ScriptEnv env, List<Object> returns) {
+        this(host, name, name, env, returns);
+    }
+
+    LuaScript(LuaHost host, String name, String path, Sandbox.ScriptEnv env, List<Object> returns) {
         this.host = host;
         this.name = name;
+        this.path = path == null || path.isBlank() ? name : path;
         this.env = env;
         this.returns = returns;
     }
 
     public String name() {
         return name;
+    }
+
+    /** Load path passed by the game (the script name when none was given). */
+    public String path() {
+        return path;
     }
 
     /** {@code ok} after the last successful run, {@code error} after the last failed call or reload. */

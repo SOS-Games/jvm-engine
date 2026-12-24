@@ -245,6 +245,68 @@ class LuaHostTest {
         assertEquals(2L, asLong(pair.get(1)));
     }
 
+    @Test
+    void linkedEnvSeesSharedGlobalsThroughPairs() {
+        LuaHost host = host();
+        host.load("a.lua", "return 1");
+        Object found = host.load("b.lua", """
+                local has = {}
+                for k in pairs(_G) do has[k] = true end
+                return has.string and has.package and has._G
+                """).returns().get(0);
+        assertEquals(true, found);
+        assertEquals("function", host.load("c.lua", "return type(string.format)").returns().get(0));
+        assertEquals(true, host.load("d.lua", "return _G == _ENV").returns().get(0));
+    }
+
+    @Test
+    void prototypeCacheHitRunsWithoutSource() {
+        LuaHost host = host();
+        assertFalse(host.hasCompiled("x.lua"));
+        assertThrows(IllegalArgumentException.class, () -> host.load("a.lua", "x.lua", null, List.of()));
+        assertEquals(7L, asLong(host.load("a.lua", "x.lua", "return 7", List.of()).returns().get(0)));
+        assertTrue(host.hasCompiled("x.lua"));
+        assertEquals(7L, asLong(host.load("b.lua", "x.lua", null, List.of()).returns().get(0)));
+        assertEquals(1, host.compiledPrototypeCount());
+    }
+
+    @Test
+    void moduleAddedAfterFirstLoadAppearsInLaterScripts() {
+        LuaHost host = host();
+        host.load("a.lua", "return 1");
+        host.addModule("lateapi", api -> api.function("answer", args -> 42L));
+        assertEquals(42L, asLong(host.load("b.lua", "return lateapi.answer()").returns().get(0)));
+    }
+
+    @Test
+    void nestedConversionIsMemoizedWithScriptLocalTopLevel() {
+        java.util.Map<String, Object> nested = new java.util.LinkedHashMap<>();
+        nested.put("model", "m.nif");
+        java.util.Map<String, Object> outer = new java.util.LinkedHashMap<>();
+        outer.put("nif_map", nested);
+        // Each sectionObject-style call wraps the stored value in a fresh
+        // table; the nested conversion is memoized and shallow-copied.
+        // (Distinct marker keys: the memo is a WeakHashMap, so equal wrapper
+        // maps would share the top-level conversion.)
+        java.util.Map<String, Object> wrap1 = new java.util.LinkedHashMap<>();
+        wrap1.put("data", outer);
+        wrap1.put("call", 1L);
+        java.util.Map<String, Object> wrap2 = new java.util.LinkedHashMap<>();
+        wrap2.put("data", outer);
+        wrap2.put("call", 2L);
+        org.luaj.vm2.LuaValue first = LuaValues.toLuaValue(wrap1);
+        org.luaj.vm2.LuaValue second = LuaValues.toLuaValue(wrap2);
+        assertEquals("m.nif", second.get("data").get("nif_map").get("model").tojstring());
+        // Repeat conversions hand out copies, so top-level writes stay local.
+        second.get("data").set("injected", 1L);
+        java.util.Map<String, Object> wrap3 = new java.util.LinkedHashMap<>();
+        wrap3.put("data", outer);
+        wrap3.put("call", 3L);
+        org.luaj.vm2.LuaValue third = LuaValues.toLuaValue(wrap3);
+        assertTrue(third.get("data").get("injected").isnil());
+        assertEquals("m.nif", third.get("data").get("nif_map").get("model").tojstring());
+    }
+
     private static void assertPathRejected(LuaHost host, String source, String snippet) {
         String name = "bad-" + snippet + ".lua";
         LuaScriptException ex = assertThrows(LuaScriptException.class, () -> host.load(name, source));

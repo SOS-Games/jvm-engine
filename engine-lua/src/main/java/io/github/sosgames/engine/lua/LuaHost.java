@@ -1,8 +1,10 @@
 package io.github.sosgames.engine.lua;
 
 import org.luaj.vm2.LuaError;
+import org.luaj.vm2.Prototype;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,61 @@ public final class LuaHost {
     private final LinkedHashMap<String, String> interfaceByScript = new LinkedHashMap<>();
     private long instructionLimit = DEFAULT_INSTRUCTION_LIMIT;
     private long timeoutMillis;
+    private final ScriptLoadStats loadStats = new ScriptLoadStats();
+    private boolean profilerEnabled;
+    // Compiled chunks by VFS path (load() and require() share it). The chunk
+    // re-executes in each instance's own env, so per-script mutable state
+    // (require tables, globals) stays isolated; only compilation is shared.
+    private final HashMap<String, Prototype> prototypeCache = new HashMap<>();
+
+    /** True when {@code path} already compiled once, so {@code load(name, path, null, extras)} can run without source. */
+    public boolean hasCompiled(String path) {
+        return path != null && prototypeCache.containsKey(path);
+    }
+
+    /** Number of cached compiled chunks (scripts plus required modules). */
+    public int compiledPrototypeCount() {
+        return prototypeCache.size();
+    }
+
+    Prototype compiledPrototype(String path) {
+        return prototypeCache.get(path);
+    }
+
+    void putCompiledPrototype(String path, Prototype prototype) {
+        if (path != null && prototype != null && !path.isBlank()) {
+            prototypeCache.putIfAbsent(path, prototype);
+        }
+    }
+
+    /** Load/runtime statistics: cheap counters always on, runtime rows only with the profiler. */
+    public ScriptLoadStats loadStats() {
+        return loadStats;
+    }
+
+    /** Turn per-call runtime profiling on or off. Off by default; off is allocation-free. */
+    public void setProfilerEnabled(boolean profilerEnabled) {
+        this.profilerEnabled = profilerEnabled;
+    }
+
+    public boolean isProfilerEnabled() {
+        return profilerEnabled;
+    }
+    // Shared template env, built once per registration shape (see Sandbox).
+    private Sandbox.SharedBase sharedBase;
+
+    Sandbox.SharedBase sharedBaseIfCurrent() {
+        if (sharedBase == null) {
+            return null;
+        }
+        return sharedBase.functionCount() == functions.size()
+                && sharedBase.moduleCount() == modules.size() ? sharedBase : null;
+    }
+
+    void rememberSharedBase(Sandbox.SharedBase base) {
+        sharedBase = base;
+    }
+
     private LuaOutput output = LuaOutput.logger();
     private ScriptResolver resolver = ScriptResolver.empty();
 
@@ -120,13 +177,25 @@ public final class LuaHost {
      * registry, so later scripts do not see them.
      */
     public LuaScript load(String name, String source, List<LuaApiModule> extraModules) {
+        return load(name, name, source, extraModules);
+    }
+
+    /**
+     * Load {@code source} as script {@code name}, attributing load statistics
+     * to {@code path} (the game's VFS path; many instances can share one path).
+     */
+    public LuaScript load(String name, String path, String source, List<LuaApiModule> extraModules) {
         ScriptPaths.check(name);
-        if (source == null) {
-            throw new IllegalArgumentException("source");
+        String earlyKey = path == null || path.isBlank() ? name : path;
+        Prototype cached = prototypeCache.get(earlyKey);
+        if (source == null && cached == null) {
+            throw new IllegalArgumentException("source (path not compiled yet: " + earlyKey + ")");
         }
         if (scripts.containsKey(name)) {
             throw new IllegalArgumentException("duplicate script: " + name);
         }
+        String pathKey = path == null || path.isBlank() ? name : path;
+        long openStart = System.nanoTime();
         Sandbox.ScriptEnv env = Sandbox.open(this, name);
         installKnownInterfaces(env);
         if (extraModules != null) {
@@ -134,10 +203,25 @@ public final class LuaHost {
                 env.installModule(module);
             }
         }
-        List<Object> values = execute(name, env, null, () -> env.run(source));
-        LuaScript script = new LuaScript(this, name, env, values);
+        long envNs = System.nanoTime() - openStart;
+        List<Object> values;
+        try {
+            if (source == null) {
+                values = execute(name, env, null, () -> env.runCompiled(cached));
+            } else {
+                values = execute(name, env, null, () -> env.run(source));
+                if (env.lastCompiledPrototype() != null) {
+                    prototypeCache.put(pathKey, env.lastCompiledPrototype());
+                }
+            }
+        } catch (RuntimeException ex) {
+            loadStats.noteInstance(pathKey, envNs, env.lastCompileNs(), env.lastExecNs());
+            throw ex;
+        }
+        LuaScript script = new LuaScript(this, name, pathKey, env, values);
         script.addInstructions(env.lastUsed());
         scripts.put(name, script);
+        loadStats.noteInstance(pathKey, envNs, env.lastCompileNs(), env.lastExecNs());
         applyRegistration(script);
         return script;
     }
@@ -157,6 +241,9 @@ public final class LuaHost {
         Sandbox.ScriptEnv env = Sandbox.open(this, name);
         installKnownInterfaces(env);
         List<Object> values = execute(name, env, script, () -> env.run(source));
+        if (env.lastCompiledPrototype() != null) {
+            prototypeCache.put(script.path(), env.lastCompiledPrototype());
+        }
         script.replace(env, values);
         applyRegistration(script);
         return script;
@@ -286,13 +373,18 @@ public final class LuaHost {
     List<Object> execute(String scriptName, Sandbox.ScriptEnv env, LuaScript script, Chunk chunk) {
         boolean armed = false;
         boolean outermost = false;
+        boolean profile = profilerEnabled && script != null;
+        long profileStart = profile ? System.nanoTime() : 0L;
+        boolean profileOk = false;
         try {
             outermost = env.arm(scriptName);
             armed = true;
+            profile = profile && outermost;
             List<Object> values = chunk.run();
             if (outermost && script != null) {
                 script.noteSuccess();
             }
+            profileOk = true;
             return values;
         } catch (LuaScriptException ex) {
             throw ex;
@@ -322,6 +414,9 @@ public final class LuaHost {
                 if (outermost && script != null) {
                     script.addInstructions(used);
                 }
+                if (profile) {
+                    loadStats.noteRuntime(script.path(), System.nanoTime() - profileStart, used, !profileOk);
+                }
             }
         }
     }
@@ -330,6 +425,7 @@ public final class LuaHost {
         if (script != null) {
             script.noteError(message, line);
         }
+        loadStats.recordError(scriptName, script != null ? script.path() : scriptName, message, line);
         return new LuaScriptException(scriptName, line, message, cause);
     }
 

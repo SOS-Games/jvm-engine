@@ -20,6 +20,12 @@ Runtime is [LuaJ](https://github.com/luaj/luaj) `org.luaj:luaj-jse:3.0.1` (MIT, 
 
 Each script gets its own globals. A mod cannot read or write another script's globals.
 
+Environments share one template built once per host (and rebuilt when modules or functions are added). Each script gets a small instance table linked to the shared base with an `__index` metatable, so libraries and API modules install once instead of per script. Global writes land in the instance table. The `string`, `table`, `math`, and `bit32` tables and the module root tables (for example `openmw`) are shallow-cloned per script, so patching `string.byte` or setting `openmw.self` stays script-local. Module leaf tables are shared, as in a single-state host, so writing into a leaf table is visible to later scripts.
+
+Compiled chunks are cached by path on the host (`hasCompiled`, `compiledPrototypeCount`). A repeat `load` with a null source, and every repeat `require`, reuse the compiled prototype and skip recompilation; the chunk still executes fresh in each script's own environment, so require state stays isolated per script. Passing source always recompiles and refreshes the cache entry.
+
+Java values convert to Lua tables through a memo keyed by the Java map or list. Repeat conversions of a stored table (for example a storage section value) return a shallow copy of the cached conversion instead of reconverting every entry. Top-level writes to the copy stay script-local; deeper tables stay shared, as they already did for top-level memo hits.
+
 These are not installed: `io`, `debug`, `dofile`, `loadfile`, `luajava`, `coroutine`, `package.loadlib`, `package.searchers`, `package.path`. `os` exposes only `clock` (seconds since that environment was created) and `time` (Unix seconds). There is no `os.execute`, `os.exit`, `os.remove`, `os.rename`, `os.getenv`, or `os.tmpname`.
 
 `load` and `loadstring` compile text only (mode `"t"`). A chunk whose bytes start with the Lua bytecode signature, or a load whose mode has no `t`, returns `nil` plus `binary chunks are disabled`. The undumper is never installed, so a bytecode blob is not executed even if that check is skipped. `string.dump` is removed. `LuaJC` (Lua compiled to Java bytecode) is not installed.
@@ -66,8 +72,22 @@ Register modules before `load` (or call `reload` after). `addModule` also instal
 | Command | Data |
 | --- | --- |
 | `lua.stats` | `bound`, `lua`, `runtime`, `scripts`, `instructions`, `errors`, `instructionLimit`, `timeoutMillis` |
-| `lua.scripts` | `bound`, `scripts[]` of `{name, status, instructions, errors, error}` |
+| `lua.scripts` | `bound`, `uniqueScripts` (paths with a loaded instance), `attemptedPaths` (all paths seen, including require-only and failed), `instances`, `cacheHits`, `cacheMisses`, `scripts[]` of `{name, path, status, instructions, errors, error}` |
+| `lua.startup` | Optional count (default 20, max 200). `bound`, `uniqueScripts`, `attemptedPaths`, `instances`, `cacheHits`, `cacheMisses`, phase totals `readMs`/`compileMs`/`execMs`/`envMs`/`totalMs`, and `slowest[]` of `{path, instances, cacheHits, cacheMisses, readMs, compileMs, execMs, envMs, totalMs, lastError}` |
+| `lua.profile` | `bound`, `enabled`, `scripts[]` of `{path, calls, avgMs, maxMs, totalMs, avgInstructions, instructions, errors, lastError}`. Rows exist only while the host profiler is on; otherwise `enabled` is false and the list is empty |
+| `lua.errors` | `bound`, `errors[]` of `{script, path, message, line}`, newest first (bounded ring of 64) |
 | `lua.eval` | The rest of the line is the snippet. Data is `{ok, result, results, output, error, instructions}` and `line` when `ok` is false. A script error is still a successful command. `missing code` fails the command. |
+
+Load statistics live on `LuaHost.loadStats()` (`ScriptLoadStats`), keyed by
+the path passed to `load(name, path, source, extras)`. Instances after the
+first for a path count as cache hits. `loadedUniquePaths()` counts paths
+with at least one loaded instance; `uniquePaths()` counts every path seen,
+including require-only and failed paths. Timing splits source read (reported by the
+game via `noteRead`), environment open, chunk compile, and chunk exec.
+Compile time is zero on a prototype-cache hit.
+Runtime rows are recorded per path only while
+`LuaHost.setProfilerEnabled(true)`; with the profiler off, calls take the
+same path as before and allocate nothing extra.
 
 `lua.eval` uses a fresh environment. When a host is bound it gets that host's APIs, resolver, and limits, and does not see loaded scripts' globals. Unbound eval uses a throwaway host.
 
