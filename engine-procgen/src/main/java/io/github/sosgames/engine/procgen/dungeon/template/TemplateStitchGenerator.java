@@ -60,6 +60,10 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
         if (config.placementRules == null) {
             throw new IllegalArgumentException("placementRules must not be null");
         }
+        if (Double.isNaN(config.loopDoorChance) || config.loopDoorChance < 0.0
+                || config.loopDoorChance > 1.0) {
+            throw new IllegalArgumentException("loopDoorChance must be within 0..1");
+        }
         this.stitch = config;
     }
 
@@ -97,6 +101,13 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
         for (Placed room : placed) {
             room.hasSubroom = resolveSlots(grid, room.template, room.x, room.y, 0, depthCap, subroomRng);
         }
+        if (stitch.centerResult) {
+            grid = centerPlaced(grid, margin, placed);
+        }
+        if (stitch.loopDoorChance > 0) {
+            addLoopDoors(grid, placed, stitch.loopDoorChance,
+                    SeedStreams.forStream(seed, "template-loop-doors", 0));
+        }
 
         List<Room> rooms = new ArrayList<>(placed.size());
         for (int i = 0; i < placed.size(); i++) {
@@ -118,6 +129,123 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
                 stairs[0], stairs[1]);
     }
 
+    /**
+     * Shifts every placed room (and the floor, obstacle, ceiling, and flag values under them)
+     * so the placed bounding box is centred in the border region. Returns the original grid
+     * untouched when the box already sits centred, spans the whole region, or shifting would
+     * clip the grid.
+     */
+    /**
+     * Knocks at most one loop door per pair of placed rooms: a wall cell with open floor of
+     * both rooms on opposite sides, converted to a door with the configured probability.
+     * Protected cells, obstacle cells, doors, and non-wall cells are never converted.
+     */
+    private static void addLoopDoors(TileGrid grid, List<Placed> placed, double chance, SeededRandom rng) {
+        for (int i = 0; i < placed.size(); i++) {
+            for (int j = i + 1; j < placed.size(); j++) {
+                List<Integer> candidates = loopDoorCandidates(grid, placed.get(i), placed.get(j));
+                if (!candidates.isEmpty() && rng.nextDouble() < chance) {
+                    grid.set(candidates.get(rng.nextInt(candidates.size())), Tile.DOOR);
+                }
+            }
+        }
+    }
+
+    private static List<Integer> loopDoorCandidates(TileGrid grid, Placed a, Placed b) {
+        int minX = Math.min(a.x, b.x) - 1;
+        int minY = Math.min(a.y, b.y) - 1;
+        int maxX = Math.max(a.x + a.template.width, b.x + b.template.width);
+        int maxY = Math.max(a.y + a.template.height, b.y + b.template.height);
+        List<Integer> candidates = new ArrayList<>();
+        for (int y = minY; y < maxY; y++) {
+            for (int x = minX; x < maxX; x++) {
+                if (!grid.inBounds(x, y) || grid.get(x, y) != Tile.WALL) {
+                    continue;
+                }
+                if (grid.hasFlag(x, y, TileGrid.FLAG_PROTECTED)
+                        || grid.getLayer(TileLayer.OBSTACLE, x, y) != TileGrid.EMPTY_LAYER) {
+                    continue;
+                }
+                boolean horizontal = (floorOf(grid, a, x - 1, y) && floorOf(grid, b, x + 1, y))
+                        || (floorOf(grid, b, x - 1, y) && floorOf(grid, a, x + 1, y));
+                boolean vertical = (floorOf(grid, a, x, y - 1) && floorOf(grid, b, x, y + 1))
+                        || (floorOf(grid, b, x, y - 1) && floorOf(grid, a, x, y + 1));
+                if (horizontal || vertical) {
+                    candidates.add(grid.index(x, y));
+                }
+            }
+        }
+        return candidates;
+    }
+
+    private static boolean floorOf(TileGrid grid, Placed room, int x, int y) {
+        if (x < room.x || x >= room.x + room.template.width
+                || y < room.y || y >= room.y + room.template.height || !grid.inBounds(x, y)) {
+            return false;
+        }
+        Tile tile = grid.get(x, y);
+        return tile == Tile.ROOM_FLOOR || tile == Tile.CORRIDOR_FLOOR;
+    }
+
+    private static TileGrid centerPlaced(TileGrid grid, int margin, List<Placed> placed) {
+        if (placed.isEmpty()) {
+            return grid;
+        }
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (Placed room : placed) {
+            minX = Math.min(minX, room.x);
+            minY = Math.min(minY, room.y);
+            maxX = Math.max(maxX, room.x + room.template.width);
+            maxY = Math.max(maxY, room.y + room.template.height);
+        }
+        int regionW = grid.width - 2 * margin;
+        int regionH = grid.height - 2 * margin;
+        int dx = maxX - minX >= regionW ? 0 : margin + (regionW - (maxX - minX)) / 2 - minX;
+        int dy = maxY - minY >= regionH ? 0 : margin + (regionH - (maxY - minY)) / 2 - minY;
+        if (dx == 0 && dy == 0) {
+            return grid;
+        }
+        if (minX + dx < 0 || minY + dy < 0 || maxX + dx > grid.width || maxY + dy > grid.height) {
+            return grid;
+        }
+        TileGrid shifted = new TileGrid(grid.width, grid.height);
+        for (int i = 0; i < shifted.width * shifted.height; i++) {
+            shifted.set(i, Tile.ROCK);
+        }
+        for (int y = 0; y < grid.height; y++) {
+            for (int x = 0; x < grid.width; x++) {
+                int nx = x + dx;
+                int ny = y + dy;
+                if (!shifted.inBounds(nx, ny)) {
+                    continue;
+                }
+                int from = grid.index(x, y);
+                int to = shifted.index(nx, ny);
+                shifted.set(to, grid.get(from));
+                byte obstacle = grid.getLayer(TileLayer.OBSTACLE, from);
+                if (obstacle != TileGrid.EMPTY_LAYER) {
+                    shifted.setLayer(TileLayer.OBSTACLE, to, obstacle);
+                }
+                byte ceiling = grid.getLayer(TileLayer.CEILING, from);
+                if (ceiling != TileGrid.EMPTY_LAYER) {
+                    shifted.setLayer(TileLayer.CEILING, to, ceiling);
+                }
+                int flags = grid.getFlags(from);
+                if (flags != 0) {
+                    shifted.addFlags(to, flags);
+                }
+            }
+        }
+        for (Placed room : placed) {
+            room.x += dx;
+            room.y += dy;
+        }
+        return shifted;
+    }
+
     private void placeStart(TileGrid grid, LayoutConfig config, int margin, SeededRandom rng,
             List<Placed> placed, ArrayDeque<OpenConnector> frontier) {
         List<RoomTemplate> candidates = stitch.library.byRole(stitch.startRole);
@@ -128,7 +256,10 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
         for (int attempt = 0; attempt < stitch.maxAttemptsPerFrontier; attempt++) {
             RoomTemplate template = pickWeighted(candidates, rng);
             RoomTemplate variant = randomVariant(template, rng);
-            int[] origin = randomOrigin(grid, margin, variant, rng);
+            int[] origin = stitch.centerStart ? centeredOrigin(grid, margin, variant) : null;
+            if (origin == null || !canPlace(grid, margin, variant, origin[0], origin[1], Set.of())) {
+                origin = randomOrigin(grid, margin, variant, rng);
+            }
             if (origin != null && canPlace(grid, margin, variant, origin[0], origin[1], Set.of())) {
                 commit(grid, variant, origin[0], origin[1], placed, frontier, -1, null);
                 return;
@@ -147,11 +278,57 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
                 + "' template fits a " + config.width + "x" + config.height + " grid at margin " + margin);
     }
 
+    /**
+     * Picks the next frontier connector for balanced spread: connectors widening the shorter
+     * bounding-box axis first, then closest to the grid centre, then FIFO insertion order.
+     * Falls back to a plain poll when no unpaired connector is open.
+     */
+    private static OpenConnector pollBalanced(TileGrid grid, ArrayDeque<OpenConnector> frontier,
+            List<Placed> placed) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (Placed room : placed) {
+            minX = Math.min(minX, room.x);
+            minY = Math.min(minY, room.y);
+            maxX = Math.max(maxX, room.x + room.template.width);
+            maxY = Math.max(maxY, room.y + room.template.height);
+        }
+        boolean preferHorizontal = maxX - minX <= maxY - minY;
+        int centerX = grid.width / 2;
+        int centerY = grid.height / 2;
+        OpenConnector best = null;
+        boolean bestPreferred = false;
+        int bestDistance = Integer.MAX_VALUE;
+        for (OpenConnector open : frontier) {
+            if (open.paired) {
+                continue;
+            }
+            boolean horizontal = open.connector.edge == Facing.E || open.connector.edge == Facing.W;
+            boolean preferred = horizontal == preferHorizontal;
+            int[] cell = seamFirstCell(grid, open);
+            int distance = Math.abs(cell[0] - centerX) + Math.abs(cell[1] - centerY);
+            if (best == null || (preferred && !bestPreferred)
+                    || (preferred == bestPreferred && distance < bestDistance)) {
+                best = open;
+                bestPreferred = preferred;
+                bestDistance = distance;
+            }
+        }
+        if (best == null) {
+            return frontier.poll();
+        }
+        frontier.remove(best);
+        return best;
+    }
+
     private void fillFrontier(TileGrid grid, int margin, SeededRandom rng, List<Placed> placed,
             ArrayDeque<OpenConnector> frontier, int targetRooms) {
         List<RoomTemplate> pool = poolForRoles(stitch.fillRoles);
         while (!frontier.isEmpty() && placed.size() < targetRooms) {
-            OpenConnector open = frontier.poll();
+            OpenConnector open = stitch.balanceSpread
+                    ? pollBalanced(grid, frontier, placed) : frontier.poll();
             if (open.paired) {
                 continue;
             }
@@ -541,6 +718,17 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
         return out;
     }
 
+    private static int[] centeredOrigin(TileGrid grid, int margin, RoomTemplate variant) {
+        if (variant.width > grid.width - 2 * margin || variant.height > grid.height - 2 * margin) {
+            return null;
+        }
+        int x = Math.max(margin, Math.min(grid.width - margin - variant.width,
+                (grid.width - variant.width) / 2));
+        int y = Math.max(margin, Math.min(grid.height - margin - variant.height,
+                (grid.height - variant.height) / 2));
+        return new int[] {x, y};
+    }
+
     private static int[] randomOrigin(TileGrid grid, int margin, RoomTemplate variant, SeededRandom rng) {
         int maxX = grid.width - margin - variant.width;
         int maxY = grid.height - margin - variant.height;
@@ -565,8 +753,8 @@ public final class TemplateStitchGenerator implements LayoutGenerator {
 
     private static final class Placed {
         final RoomTemplate template;
-        final int x;
-        final int y;
+        int x;
+        int y;
         boolean hasSubroom;
         final List<OpenConnector> opens = new ArrayList<>();
 

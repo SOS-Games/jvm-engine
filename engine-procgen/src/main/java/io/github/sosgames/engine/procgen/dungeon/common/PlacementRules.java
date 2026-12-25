@@ -24,10 +24,12 @@ public final class PlacementRules {
     public final int borderBuffer;
     /** When no second room qualifies, place the exit in the start room instead of returning -1. */
     public final boolean allowSameRoomFallback;
+    /** When non-null, the exit pool is first restricted to rooms carrying this tag, if any qualify. */
+    public final String preferredExitTag;
 
     public PlacementRules(int clearanceRadius, Set<String> excludedStartTags, Set<String> excludedExitTags,
             boolean requireOppositeQuadrant, int minGraphHops, int borderBuffer,
-            boolean allowSameRoomFallback) {
+            boolean allowSameRoomFallback, String preferredExitTag) {
         if (clearanceRadius < 0) {
             throw new IllegalArgumentException("clearanceRadius");
         }
@@ -44,10 +46,11 @@ public final class PlacementRules {
         this.minGraphHops = minGraphHops;
         this.borderBuffer = borderBuffer;
         this.allowSameRoomFallback = allowSameRoomFallback;
+        this.preferredExitTag = preferredExitTag;
     }
 
     public static PlacementRules defaults() {
-        return new PlacementRules(1, Set.of(), Set.of(), false, 0, 0, true);
+        return new PlacementRules(1, Set.of(), Set.of(), false, 0, 0, true, null);
     }
 
     public static Builder builder() {
@@ -66,6 +69,7 @@ public final class PlacementRules {
         private int minGraphHops;
         private int borderBuffer;
         private boolean allowSameRoomFallback = true;
+        private String preferredExitTag;
 
         public Builder clearanceRadius(int value) {
             this.clearanceRadius = value;
@@ -102,9 +106,15 @@ public final class PlacementRules {
             return this;
         }
 
+        public Builder preferredExitTag(String value) {
+            this.preferredExitTag = value;
+            return this;
+        }
+
         public PlacementRules build() {
             return new PlacementRules(clearanceRadius, excludedStartTags, excludedExitTags,
-                    requireOppositeQuadrant, minGraphHops, borderBuffer, allowSameRoomFallback);
+                    requireOppositeQuadrant, minGraphHops, borderBuffer, allowSameRoomFallback,
+                    preferredExitTag);
         }
     }
 }

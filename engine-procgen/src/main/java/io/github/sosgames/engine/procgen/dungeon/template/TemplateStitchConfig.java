@@ -8,7 +8,9 @@ import java.util.List;
  * Knobs for {@link TemplateStitchGenerator}. The template library is caller-provided; the engine
  * ships no game-authored templates. A {@code maxRooms} of 0 falls back to
  * {@code LayoutConfig.roomCount}; a {@code borderMargin} of 0 falls back to
- * {@code LayoutConfig.rockBorder}.
+ * {@code LayoutConfig.rockBorder}. The spread knobs ({@code centerStart},
+ * {@code balanceSpread}, {@code centerResult}) are opt-in and default to off, so existing
+ * seeds reproduce byte-identically.
  */
 public final class TemplateStitchConfig {
     public final TemplateLibrary library;
@@ -23,6 +25,14 @@ public final class TemplateStitchConfig {
     public final boolean connectDisjointFallback;
     public final PlacementRules placementRules;
     public final int borderMargin;
+    /** Try the grid-centred origin for the start room before random placement. */
+    public final boolean centerStart;
+    /** Grow along the shorter bounding-box axis first instead of pure FIFO frontier order. */
+    public final boolean balanceSpread;
+    /** Shift the finished stitch so its bounding box is centred in the border region. */
+    public final boolean centerResult;
+    /** Probability of knocking a loop door through a wall shared by two placed rooms. 0 disables. */
+    public final double loopDoorChance;
 
     public TemplateStitchConfig(TemplateLibrary library) {
         this(new Builder(library));
@@ -41,6 +51,10 @@ public final class TemplateStitchConfig {
         this.connectDisjointFallback = builder.connectDisjointFallback;
         this.placementRules = builder.placementRules;
         this.borderMargin = builder.borderMargin;
+        this.centerStart = builder.centerStart;
+        this.balanceSpread = builder.balanceSpread;
+        this.centerResult = builder.centerResult;
+        this.loopDoorChance = builder.loopDoorChance;
     }
 
     public static Builder builder(TemplateLibrary library) {
@@ -60,6 +74,10 @@ public final class TemplateStitchConfig {
         private boolean connectDisjointFallback;
         private PlacementRules placementRules = PlacementRules.defaults();
         private int borderMargin;
+        private boolean centerStart;
+        private boolean balanceSpread;
+        private boolean centerResult;
+        private double loopDoorChance;
 
         public Builder(TemplateLibrary library) {
             this.library = library;
@@ -122,6 +140,26 @@ public final class TemplateStitchConfig {
 
         public Builder borderMargin(int value) {
             this.borderMargin = value;
+            return this;
+        }
+
+        public Builder centerStart(boolean value) {
+            this.centerStart = value;
+            return this;
+        }
+
+        public Builder balanceSpread(boolean value) {
+            this.balanceSpread = value;
+            return this;
+        }
+
+        public Builder centerResult(boolean value) {
+            this.centerResult = value;
+            return this;
+        }
+
+        public Builder loopDoorChance(double value) {
+            this.loopDoorChance = value;
             return this;
         }
 

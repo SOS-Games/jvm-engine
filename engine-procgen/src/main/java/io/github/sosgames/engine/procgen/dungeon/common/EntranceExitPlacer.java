@@ -70,6 +70,17 @@ public final class EntranceExitPlacer {
                 pool = opposite;
             }
         }
+        if (rules.preferredExitTag != null) {
+            List<Candidate> tagged = new ArrayList<>();
+            for (Candidate candidate : pool) {
+                if (candidate.room.hasTag(rules.preferredExitTag)) {
+                    tagged.add(candidate);
+                }
+            }
+            if (!tagged.isEmpty()) {
+                pool = tagged;
+            }
+        }
         Candidate bestCandidate = null;
         int best = -1;
         for (Candidate candidate : pool) {

@@ -2,6 +2,7 @@ package io.github.sosgames.engine.procgen.dungeon.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -140,6 +141,31 @@ class EntranceExitPlacerTest {
         assertTrue(report.startCellValid);
         assertFalse(report.allReachable);
         assertFalse(report.ok());
+    }
+
+    @Test
+    void preferredExitTagBeatsDeeperRoom() {
+        Scenario s = scenario(Set.of(), Set.of("exit"), Set.of(), Set.of());
+        PlacementRules rules = PlacementRules.builder().preferredExitTag("exit").build();
+        int[] stairs = EntranceExitPlacer.place(s.grid(), s.rooms(), s.graph(), rules);
+        assertTrue(s.rooms().get(1).contains(s.grid().x(stairs[1]), s.grid().y(stairs[1])),
+                "tagged room at 1 hop beats deeper rooms");
+        assertEquals(Tile.STAIRS_DOWN, s.grid().get(stairs[1]));
+    }
+
+    @Test
+    void preferredExitTagFallsBackWhenNoTaggedRoom() {
+        Scenario s = scenario(Set.of(), Set.of(), Set.of(), Set.of());
+        PlacementRules rules = PlacementRules.builder().preferredExitTag("exit").build();
+        int[] stairs = EntranceExitPlacer.place(s.grid(), s.rooms(), s.graph(), rules);
+        assertTrue(s.rooms().get(2).contains(s.grid().x(stairs[1]), s.grid().y(stairs[1])),
+                "normal furthest-room selection");
+    }
+
+    @Test
+    void preferredExitTagDefaultsToNull() {
+        assertNull(PlacementRules.defaults().preferredExitTag);
+        assertNull(PlacementRules.builder().build().preferredExitTag);
     }
 
     private static Room roomAt(Scenario s, int cell) {
