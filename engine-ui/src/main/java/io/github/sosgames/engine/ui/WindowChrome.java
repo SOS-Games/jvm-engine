@@ -42,6 +42,23 @@ import java.util.Objects;
  * coincide. The min-size early return (:114-116) has no analog
  * here: Java windows are sized by {@code fractionRect}, which
  * already clamps w/h inside the view.
+ *
+ * <p>Edge resize mirrors the {@code MW_Window} skin
+ * ({@code openmw_windows.skin.xml @ f4bec41}): outer border
+ * {@code Action} widgets are 4px (:466-477) with an inner ring at
+ * inset 4 (:524-535), so both rings span the outer 8px
+ * ({@link #EDGE_ZONE}); corner widgets are 4x4 with expanded
+ * 10px strips (:480-521), so corner zones reach 14px along an
+ * edge ({@link #CORNER_ZONE}). Their {@code Pointer} properties
+ * (TB_T/TB_B vresize :251,:271, TB_L hresize :261,:281, corners
+ * dresize/dresize2 :292-367) are the hover cursor source and
+ * MyGUI's Window widget resizes when they are dragged (inferred;
+ * no handler body exists upstream, as with title dragging).
+ * {@link #zoneAt} encodes that hit map engine-side; the caller
+ * maps zones to cursors and applies proposed rects, so the
+ * engine never depends on game cursor assets. The skin's
+ * {@code MinSize 64 64} (:460) stays caller policy: the resize
+ * listener takes caller min-size suppliers.
  */
 public final class WindowChrome {
 
@@ -105,6 +122,207 @@ public final class WindowChrome {
                 (viewH - py - ph) / viewH,
                 pw / viewW,
                 ph / viewH);
+    }
+
+    /** Border strip depth in px: outer 4px ring + inner ring at inset 4. */
+    public static final float EDGE_ZONE = 8f;
+
+    /** Corner reach in px along an edge: 4px corner + 10px expanded strip. */
+    public static final float CORNER_ZONE = 14f;
+
+    /** Window border zone under the pointer (scene2d coords, y up). */
+    public enum Edge {
+        NONE, LEFT, RIGHT, TOP, BOTTOM,
+        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT
+    }
+
+    /**
+     * MW_Window border hit map in window-local scene2d coords
+     * (origin bottom-left, y up), mirroring the skin geometry in
+     * the class doc: straight edges span the outer 8px, corners
+     * reach 14px along an edge while in an edge strip (the
+     * diagonal notch inside both reaches but neither strip is
+     * NONE, as upstream). Returns NONE outside the zones, outside
+     * the window, and for degenerate sizes. Pure. For windows
+     * narrower than two zones the left/top zone wins, matching
+     * the corner-first order. Callers map zones to cursors.
+     */
+    public static Edge zoneAt(float localX, float localY, float width, float height) {
+        if (width <= 0f || height <= 0f
+                || localX < 0f || localX > width || localY < 0f || localY > height) {
+            return Edge.NONE;
+        }
+        boolean nearLeft = localX < EDGE_ZONE;
+        boolean nearRight = localX > width - EDGE_ZONE;
+        boolean nearBottom = localY < EDGE_ZONE;
+        boolean nearTop = localY > height - EDGE_ZONE;
+        boolean cornerLeft = localX < CORNER_ZONE;
+        boolean cornerRight = localX > width - CORNER_ZONE;
+        boolean cornerBottom = localY < CORNER_ZONE;
+        boolean cornerTop = localY > height - CORNER_ZONE;
+        if ((nearTop && cornerLeft) || (nearLeft && cornerTop)) {
+            return Edge.TOP_LEFT;
+        }
+        if ((nearTop && cornerRight) || (nearRight && cornerTop)) {
+            return Edge.TOP_RIGHT;
+        }
+        if ((nearBottom && cornerLeft) || (nearLeft && cornerBottom)) {
+            return Edge.BOTTOM_LEFT;
+        }
+        if ((nearBottom && cornerRight) || (nearRight && cornerBottom)) {
+            return Edge.BOTTOM_RIGHT;
+        }
+        if (nearLeft) {
+            return Edge.LEFT;
+        }
+        if (nearRight) {
+            return Edge.RIGHT;
+        }
+        if (nearTop) {
+            return Edge.TOP;
+        }
+        if (nearBottom) {
+            return Edge.BOTTOM;
+        }
+        return Edge.NONE;
+    }
+
+    private static boolean movesLeft(Edge zone) {
+        return zone == Edge.LEFT || zone == Edge.TOP_LEFT || zone == Edge.BOTTOM_LEFT;
+    }
+
+    private static boolean movesRight(Edge zone) {
+        return zone == Edge.RIGHT || zone == Edge.TOP_RIGHT || zone == Edge.BOTTOM_RIGHT;
+    }
+
+    private static boolean movesTop(Edge zone) {
+        return zone == Edge.TOP || zone == Edge.TOP_LEFT || zone == Edge.TOP_RIGHT;
+    }
+
+    private static boolean movesBottom(Edge zone) {
+        return zone == Edge.BOTTOM || zone == Edge.BOTTOM_LEFT || zone == Edge.BOTTOM_RIGHT;
+    }
+
+    /**
+     * Receives each resize-drag proposal: the grabbed zone and
+     * the proposed window rect (parent coords) after the engine
+     * min-size/view clamps. The caller applies it (setSize /
+     * setPosition / layout), so adopters with pack-based sizing
+     * decide how a proposed size sticks.
+     */
+    @FunctionalInterface
+    public interface ResizeHandler {
+        void resized(Edge zone, float x, float y, float width, float height);
+    }
+
+    // Resize drag (MyGUI Window-widget behavior, inferred as in
+    // the class doc). Pointer down starts a resize only inside a
+    // border zone (zoneAt), left button, single pointer; interior
+    // presses return false so a separately attached move listener
+    // or children still see them. Deltas come from the event's
+    // stage coords (stable while the window itself moves under a
+    // left/top drag, unlike actor-local coords) under the class
+    // precondition that the window's parent sits at the stage
+    // origin. Proposed rect = start rect + pointer delta on the
+    // grabbed axes, clamped to the caller min sizes (queried
+    // fresh per event) and to the view (right/top edges stay
+    // on-stage; left/bottom drags keep the fixed edge fixed).
+    // Release ends the drag; no rect is persisted here (move
+    // persistence stays with dragListener; adopters with a rect
+    // store persist from their handler if they want to).
+    public static InputListener resizeListener(
+            Actor window,
+            FloatSupplier minWidth, FloatSupplier minHeight,
+            FloatSupplier viewW, FloatSupplier viewH,
+            ResizeHandler handler) {
+        Objects.requireNonNull(window, "window");
+        Objects.requireNonNull(minWidth, "minWidth");
+        Objects.requireNonNull(minHeight, "minHeight");
+        Objects.requireNonNull(viewW, "viewW");
+        Objects.requireNonNull(viewH, "viewH");
+        Objects.requireNonNull(handler, "handler");
+        return new InputListener() {
+            private int draggingPointer = -1;
+            private Edge activeZone = Edge.NONE;
+            private float anchorStageX;
+            private float anchorStageY;
+            private float startX;
+            private float startY;
+            private float startW;
+            private float startH;
+
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (button != 0 || draggingPointer >= 0) {
+                    return false;
+                }
+                float stageX = event.getStageX();
+                float stageY = event.getStageY();
+                Edge zone = zoneAt(stageX - window.getX(), stageY - window.getY(),
+                        window.getWidth(), window.getHeight());
+                if (zone == Edge.NONE) {
+                    return false;
+                }
+                draggingPointer = pointer;
+                activeZone = zone;
+                anchorStageX = stageX;
+                anchorStageY = stageY;
+                startX = window.getX();
+                startY = window.getY();
+                startW = window.getWidth();
+                startH = window.getHeight();
+                return true;
+            }
+
+            @Override
+            public void touchDragged(InputEvent event, float x, float y, int pointer) {
+                if (pointer != draggingPointer) {
+                    return;
+                }
+                float dx = event.getStageX() - anchorStageX;
+                float dy = event.getStageY() - anchorStageY;
+                float newX = startX;
+                float newY = startY;
+                float newW = startW;
+                float newH = startH;
+                if (movesRight(activeZone)) {
+                    newW = startW + dx;
+                } else if (movesLeft(activeZone)) {
+                    newW = startW - dx;
+                }
+                if (movesTop(activeZone)) {
+                    newH = startH + dy;
+                } else if (movesBottom(activeZone)) {
+                    newH = startH - dy;
+                }
+                float vw = viewW.getAsFloat();
+                float vh = viewH.getAsFloat();
+                float capW = movesLeft(activeZone)
+                        ? startX + startW
+                        : (vw > 0f ? vw - startX : Float.MAX_VALUE);
+                float capH = movesBottom(activeZone)
+                        ? startY + startH
+                        : (vh > 0f ? vh - startY : Float.MAX_VALUE);
+                newW = Math.max(Math.max(0f, minWidth.getAsFloat()), Math.min(newW, capW));
+                newH = Math.max(Math.max(0f, minHeight.getAsFloat()), Math.min(newH, capH));
+                if (movesLeft(activeZone)) {
+                    newX = startX + startW - newW;
+                }
+                if (movesBottom(activeZone)) {
+                    newY = startY + startH - newH;
+                }
+                handler.resized(activeZone, newX, newY, newW, newH);
+            }
+
+            @Override
+            public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                if (pointer != draggingPointer) {
+                    return;
+                }
+                draggingPointer = -1;
+                activeZone = Edge.NONE;
+            }
+        };
     }
 
     // OpenMW windowmanagerimp.cpp:1962-1986 @ f4bec41
