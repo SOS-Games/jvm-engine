@@ -29,6 +29,7 @@ public final class FrameDrawable implements Drawable {
     private float scale = 1f;
     private float borderThickness;
     private float topBorderThickness;
+    private boolean bottomUsesTop;
     private static TextureRegion white;
 
     /**
@@ -101,6 +102,53 @@ public final class FrameDrawable implements Drawable {
         return topBorderThickness > 0f ? topBorderThickness : effHeight(region);
     }
 
+    /**
+     * Draw the bottom bar with the top strip pieces (edge and
+     * corners) instead of the bottom row: one bottom strip, the
+     * same as the top top strip, at the top strip's thickness.
+     */
+    public void setBottomUsesTopStrip(boolean bottomUsesTop) {
+        this.bottomUsesTop = bottomUsesTop;
+    }
+
+    /** Height of the top border strip (top bar edge strips). */
+    public float topStripHeight() {
+        return effTopHeight(topLeft);
+    }
+
+
+    /**
+     * Drawable tiling the top border piece horizontally at
+     * {@link #topStripHeight()} (the top bar's bottom edge strip,
+     * same art as the top top strip), or null without a top piece.
+     */
+    public Drawable topStrip() {
+        if (top == null) {
+            return null;
+        }
+        float stripH = topStripHeight();
+        TextureRegion strip = top;
+        return new Drawable() {
+            @Override
+            public void draw(Batch batch, float x, float y, float width, float height) {
+                tileHorizontal(batch, strip, x, y, width, stripH);
+            }
+
+            @Override public float getLeftWidth() { return 0f; }
+            @Override public float getRightWidth() { return 0f; }
+            @Override public float getTopHeight() { return 0f; }
+            @Override public float getBottomHeight() { return 0f; }
+            @Override public float getMinWidth() { return 0f; }
+            @Override public float getMinHeight() { return stripH; }
+            @Override public void setLeftWidth(float leftWidth) { }
+            @Override public void setRightWidth(float rightWidth) { }
+            @Override public void setTopHeight(float topHeight) { }
+            @Override public void setBottomHeight(float bottomHeight) { }
+            @Override public void setMinWidth(float minWidth) { }
+            @Override public void setMinHeight(float minHeight) { }
+        };
+    }
+
     /** Multiply every drawn pixel by this color (hover brightening). */
     public void setTint(float r, float g, float b, float a) {
         tint.set(r, g, b, a);
@@ -111,7 +159,7 @@ public final class FrameDrawable implements Drawable {
         float lw = effWidth(topLeft);
         float rw = effWidth(topRight);
         float th = effTopHeight(topLeft);
-        float bh = effHeight(bottomLeft);
+        float bh = bottomUsesTop ? th : effHeight(bottomLeft);
         saved.set(batch.getColor());
         if (center != null) {
             batch.setColor(saved.r * tint.r, saved.g * tint.g, saved.b * tint.b, saved.a * tint.a);
@@ -123,13 +171,13 @@ public final class FrameDrawable implements Drawable {
         }
         batch.setColor(saved.r * tint.r, saved.g * tint.g, saved.b * tint.b, saved.a * tint.a);
         tileHorizontal(batch, top, x + lw, y + height - th, width - lw - rw, th);
-        tileHorizontal(batch, bottom, x + lw, y, width - lw - rw, bh);
+        tileHorizontal(batch, bottomUsesTop ? top : bottom, x + lw, y, width - lw - rw, bh);
         tileVertical(batch, left, x, y + bh, lw, height - bh - th);
         tileVertical(batch, right, x + width - rw, y + bh, rw, height - bh - th);
         batch.draw(topLeft, x, y + height - th, lw, th);
         batch.draw(topRight, x + width - rw, y + height - th, rw, th);
-        batch.draw(bottomLeft, x, y, lw, bh);
-        batch.draw(bottomRight, x + width - rw, y, rw, bh);
+        batch.draw(bottomUsesTop ? topLeft : bottomLeft, x, y, lw, bh);
+        batch.draw(bottomUsesTop ? topRight : bottomRight, x + width - rw, y, rw, bh);
         batch.setColor(saved);
     }
 
@@ -188,7 +236,7 @@ public final class FrameDrawable implements Drawable {
 
     @Override
     public float getBottomHeight() {
-        return effHeight(bottomLeft) + padY;
+        return (bottomUsesTop ? effTopHeight(topLeft) : effHeight(bottomLeft)) + padY;
     }
 
     // This libGDX version's Drawable asks for setters; sizes here are fixed
@@ -225,6 +273,7 @@ public final class FrameDrawable implements Drawable {
 
     @Override
     public float getMinHeight() {
-        return effTopHeight(topLeft) + effHeight(bottomLeft);
+        return effTopHeight(topLeft)
+            + (bottomUsesTop ? effTopHeight(topLeft) : effHeight(bottomLeft));
     }
 }

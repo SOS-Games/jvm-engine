@@ -4,6 +4,7 @@ import io.github.sosgames.engine.ui.FrameDrawable;
 
 import io.github.sosgames.engine.ui.UiScale;
 
+import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
@@ -24,10 +25,13 @@ import com.badlogic.gdx.utils.Align;
  * background, stacked in three rows with nothing overlapping:
  * the panel's own top border (the outer border), an optional
  * caption row carrying the centered title plate and the pin
- * button at the right ({@link #captionCells}), and the body
- * table whose thin inner border top edge forms the caption
- * row's bottom border. This mirrors OpenMW's MW_Window skin
- * (caption child between window frame and client area).
+ * button at the right ({@link #captionCells}), the top bar's
+ * bottom edge strip (same art as the panel top border), and
+ * the body table. The bottom bar is one strip, the same art
+ * as the top top strip (see FrameDrawable's bottom-uses-top
+ * mode, enabled on menu panels). This mirrors OpenMW's
+ * MW_Window skin (caption child between window frame and
+ * client area).
  *
  * <p>Sizing policy: outer windows and containers always pack
  * to their contents (see {@link #packFit} and
@@ -108,13 +112,30 @@ public final class UiWindow {
         window.align(Align.topLeft);
         Table caption = null;
         Cell<?> captionCell = null;
+        // Top bar bottom edge strip: same art and thickness as
+        // the top top strip (the panel's top border), closing the
+        // three-strip top bar (top border / thick caption / this
+        // strip) before the body. It rides at the bottom of the
+        // caption row's background (drawn with the caption, above
+        // the body) so the row is CAPTION_H + stripH tall.
+        float stripH = 0f;
+        Drawable stripArt = null;
+        if (withCaption && background instanceof FrameDrawable panelFrame) {
+            stripArt = panelFrame.topStrip();
+            if (stripArt != null) {
+                stripH = panelFrame.topStripHeight();
+            }
+        }
         if (withCaption) {
             caption = tl(skin);
             // No table padding: the plate (CAPTION_H tall) must
             // fit the row exactly, not poke into the borders.
             caption.pad(0f);
-            caption.setBackground(captionBackground);
-            captionCell = window.add(caption).fillX().height(CAPTION_H)
+            Drawable captionBg = stripH > 0f
+                ? new CaptionStripDrawable(captionBackground, stripArt, stripH)
+                : captionBackground;
+            caption.setBackground(captionBg);
+            captionCell = window.add(caption).fillX().height(CAPTION_H + stripH)
                 .align(Align.topLeft);
             window.row();
         }
@@ -124,6 +145,46 @@ public final class UiWindow {
         }
         Cell<?> bodyCell = window.add(body).align(Align.topLeft);
         return new Frame(window, body, bodyCell, caption, captionCell);
+    }
+
+    /**
+     * Caption row background: the caption art over the upper
+     * part, the top bar's bottom edge strip along the bottom.
+     * Metrics delegate to the caption art (the strip adds no
+     * insets of its own).
+     */
+    private static final class CaptionStripDrawable implements Drawable {
+        private final Drawable art;
+        private final Drawable strip;
+        private final float stripH;
+
+        CaptionStripDrawable(Drawable art, Drawable strip, float stripH) {
+            this.art = art;
+            this.strip = strip;
+            this.stripH = stripH;
+        }
+
+        @Override
+        public void draw(Batch batch, float x, float y, float width, float height) {
+            if (art != null) {
+                art.draw(batch, x, y + stripH, width, height - stripH);
+            }
+            strip.draw(batch, x, y, width, stripH);
+        }
+
+
+        @Override public float getLeftWidth() { return art == null ? 0f : art.getLeftWidth(); }
+        @Override public float getRightWidth() { return art == null ? 0f : art.getRightWidth(); }
+        @Override public float getTopHeight() { return art == null ? 0f : art.getTopHeight(); }
+        @Override public float getBottomHeight() { return art == null ? 0f : art.getBottomHeight(); }
+        @Override public float getMinWidth() { return art == null ? 0f : art.getMinWidth(); }
+        @Override public float getMinHeight() { return art == null ? stripH : art.getMinHeight(); }
+        @Override public void setLeftWidth(float leftWidth) { if (art != null) art.setLeftWidth(leftWidth); }
+        @Override public void setRightWidth(float rightWidth) { if (art != null) art.setRightWidth(rightWidth); }
+        @Override public void setTopHeight(float topHeight) { if (art != null) art.setTopHeight(topHeight); }
+        @Override public void setBottomHeight(float bottomHeight) { if (art != null) art.setBottomHeight(bottomHeight); }
+        @Override public void setMinWidth(float minWidth) { if (art != null) art.setMinWidth(minWidth); }
+        @Override public void setMinHeight(float minHeight) { if (art != null) art.setMinHeight(minHeight); }
     }
 
     /**

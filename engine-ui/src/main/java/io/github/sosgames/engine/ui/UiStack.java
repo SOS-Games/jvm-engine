@@ -35,6 +35,8 @@ public final class UiStack {
     private final Map<UiScreen, Actor> savedFocus = new IdentityHashMap<>();
     /** Optional per-push resize dispatch (concrete onResize lives on screens). */
     private java.util.function.Consumer<UiScreen> resizeDispatch;
+    /** Keyboard focus navigation over the top modal (keyboardnavigation.cpp). */
+    private final KeyboardNavigation keyboardNavigation = new KeyboardNavigation();
 
     public UiStack(Group container, Actor base) {
         this.container = container;
@@ -44,6 +46,7 @@ public final class UiStack {
         }
         container.addActor(pinnedLayer);
         container.addActor(topLayer);
+        keyboardNavigation.setGuiModeChecker(() -> !modal.isEmpty());
     }
 
     /** The always-on-top layer above all modal screens. */
@@ -73,6 +76,7 @@ public final class UiStack {
         if (resizeDispatch != null) {
             resizeDispatch.accept(screen);
         }
+        syncKeyboardModal();
         releaseCursor();
     }
 
@@ -107,6 +111,7 @@ public final class UiStack {
         // The catchCursor below stays: mouse-look owns the caught cursor.
         screen.root().setTouchable(Touchable.disabled);
         releaseRetainedFocus(screen);
+        syncKeyboardModal();
         if (modal.isEmpty()) {
             catchCursor();
         }
@@ -190,9 +195,43 @@ public final class UiStack {
         screen.root().remove();
         screen.onExit();
         restoreFocus(screen);
+        syncKeyboardModal();
         if (modal.isEmpty()) {
             catchCursor();
         }
+    }
+
+    /** Point keyboard navigation at the current top modal and focus its first widget. */
+    private void syncKeyboardModal() {
+        UiScreen top = modal.peek();
+        keyboardNavigation.setModalWindow(top == null ? null : top.root());
+        if (top != null) {
+            java.util.List<Actor> focusables = KeyboardNavigation.collectKeyFocusWidgets(top.root());
+            if (!focusables.isEmpty()) {
+                keyboardNavigation.setDefaultFocus(top.root(), focusables.get(0));
+            }
+        }
+    }
+
+    /**
+     * One navigation key (arrows/Tab move, Enter/Space accept) for
+     * the top modal. Returns false with no modal open, and for
+     * non-Tab keys while a text field holds focus (caret keys stay
+     * with the field). The app calls this from its key handler
+     * before gameplay keys.
+     */
+    public boolean handleNavigationKey(int keycode, boolean shiftPressed) {
+        UiScreen top = modal.peek();
+        if (top == null) {
+            return false;
+        }
+        Actor stageFocus = top.root().getStage() != null
+            ? top.root().getStage().getKeyboardFocus()
+            : keyboardNavigation.getCurrentFocus();
+        if (stageFocus instanceof TextField && keycode != com.badlogic.gdx.Input.Keys.TAB) {
+            return false;
+        }
+        return keyboardNavigation.injectKeyPress(keycode, shiftPressed, false);
     }
 
     /** Whether a modal screen with this name is anywhere in the stack. */
@@ -269,6 +308,7 @@ public final class UiStack {
      * next22 slice 2 (each screen seeds beside its pin load).
      */
     public void onFrame(float dt) {
+        keyboardNavigation.onFrame();
         UiScreen top = modal.peek();
         boolean invTop = top != null && "inventory".equals(top.name());
         pinnedLayer.setVisible(modal.isEmpty() || invTop);

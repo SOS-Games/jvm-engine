@@ -2,9 +2,15 @@ package io.github.sosgames.engine.ui;
 
 import io.github.sosgames.engine.ui.PinState;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.backends.headless.HeadlessFiles;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.ui.Button;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -457,5 +463,41 @@ class UiStackTest {
         assertEquals(0, stack.depth());
         assertFalse(stack.isRetained("plain"));
         assertEquals(Touchable.enabled, screen.root().getTouchable());
+    }
+
+    @BeforeAll
+    static void headlessFiles() {
+        // libGDX 1.14 Cell defaults() recurses while Gdx.files is null;
+        // Button construction reaches Cell. Give the fork a Files first.
+        if (Gdx.files == null) {
+            Gdx.files = new HeadlessFiles();
+        }
+    }
+
+    @Test
+    void keyboardNavigationTabsToNextButtonAndAccepts() {
+        UiStack stack = new UiStack(new Group(), new Group());
+        Group root = new Group();
+        Button first = new Button(new Button.ButtonStyle());
+        first.setBounds(0f, 100f, 80f, 24f);
+        Button second = new Button(new Button.ButtonStyle());
+        second.setBounds(0f, 60f, 80f, 24f);
+        boolean[] fired = {false};
+        second.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, com.badlogic.gdx.scenes.scene2d.Actor actor) {
+                fired[0] = true;
+            }
+        });
+        root.addActor(first);
+        root.addActor(second);
+        stack.push(new UiScreen("kbd", root));
+        // Push focuses the first widget; Tab cycles to the second and
+        // Enter fires its ChangeEvent (keyboardnavigation.cpp:286-299).
+        assertTrue(stack.handleNavigationKey(Input.Keys.TAB, false));
+        assertTrue(stack.handleNavigationKey(Input.Keys.ENTER, false));
+        assertTrue(fired[0]);
+        assertEquals("kbd", stack.pop());
+        assertFalse(stack.handleNavigationKey(Input.Keys.TAB, false));
     }
 }

@@ -433,10 +433,13 @@ public final class UiTestSupport {
 
     /**
      * Assert every visible actor inside {@code window} stays inside
-     * its parent and inside the window frame itself. Scroll-pane
-     * content scrolls by design and stage-anchored overlays
-     * (tooltip, title plate, count dialog) are exempt, matching
-     * the inventory leak check this was lifted from.
+     * its parent and inside the window frame itself. Both bounds
+     * shrink by the container background insets (table/window
+     * backgrounds), so an element intruding into a container
+     * border fails even when it stays inside the parent rect.
+     * Scroll-pane content scrolls by design and stage-anchored
+     * overlays (tooltip, title plate, count dialog) are exempt,
+     * matching the inventory leak check this was lifted from.
      */
     public static void assertContained(Actor window, String what) {
         List<String> violations = new ArrayList<>();
@@ -477,14 +480,15 @@ public final class UiTestSupport {
                             + " [" + cMinX + "," + cMinY + " -> " + cMaxX + "," + cMaxY + "]");
                     }
                 } else {
-                    com.badlogic.gdx.math.Vector2 p0 = parent.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0, 0));
-                    com.badlogic.gdx.math.Vector2 p1 = parent.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(parent.getWidth(), parent.getHeight()));
+                    float[] in = backgroundInsets(parent);
+                    com.badlogic.gdx.math.Vector2 p0 = parent.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(in[0], in[1]));
+                    com.badlogic.gdx.math.Vector2 p1 = parent.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(parent.getWidth() - in[2], parent.getHeight() - in[3]));
                     float eps = 1.5f;
                     float pMinX = Math.min(p0.x, p1.x), pMaxX = Math.max(p0.x, p1.x);
                     float pMinY = Math.min(p0.y, p1.y), pMaxY = Math.max(p0.y, p1.y);
                     if (minX < pMinX - eps || maxX > pMaxX + eps || minY < pMinY - eps || maxY > pMaxY + eps) {
                         violations.add(actor.getClass().getSimpleName()
-                            + " [" + minX + "," + minY + " -> " + maxX + "," + maxY + "] outside parent "
+                            + " [" + minX + "," + minY + " -> " + maxX + "," + maxY + "] outside parent inner rect "
                             + parent.getClass().getSimpleName()
                             + " [" + pMinX + "," + pMinY + " -> " + pMaxX + "," + pMaxY + "]");
                     }
@@ -510,8 +514,9 @@ public final class UiTestSupport {
         if (!exempt && actor != window) {
             com.badlogic.gdx.math.Vector2 a0 = actor.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0, 0));
             com.badlogic.gdx.math.Vector2 a1 = actor.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(actor.getWidth(), actor.getHeight()));
-            com.badlogic.gdx.math.Vector2 w0 = window.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0, 0));
-            com.badlogic.gdx.math.Vector2 w1 = window.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(window.getWidth(), window.getHeight()));
+            float[] win = backgroundInsets(window);
+            com.badlogic.gdx.math.Vector2 w0 = window.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(win[0], win[1]));
+            com.badlogic.gdx.math.Vector2 w1 = window.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(window.getWidth() - win[2], window.getHeight() - win[3]));
             float eps = 1.5f;
             if (Math.min(a0.x, a1.x) < Math.min(w0.x, w1.x) - eps
                     || Math.max(a0.x, a1.x) > Math.max(w0.x, w1.x) + eps
@@ -519,7 +524,7 @@ public final class UiTestSupport {
                     || Math.max(a0.y, a1.y) > Math.max(w0.y, w1.y) + eps) {
                 violations.add("WINDOW " + actor.getClass().getSimpleName()
                     + " [" + Math.min(a0.x, a1.x) + "," + Math.min(a0.y, a1.y)
-                    + " -> " + Math.max(a0.x, a1.x) + "," + Math.max(a0.y, a1.y) + "] outside window "
+                    + " -> " + Math.max(a0.x, a1.x) + "," + Math.max(a0.y, a1.y) + "] outside window inner rect "
                     + " [" + Math.min(w0.x, w1.x) + "," + Math.min(w0.y, w1.y)
                     + " -> " + Math.max(w0.x, w1.x) + "," + Math.max(w0.y, w1.y) + "]");
             }
@@ -529,6 +534,26 @@ public final class UiTestSupport {
                 collectWindowViolations(child, window, violations);
             }
         }
+    }
+
+    /**
+     * Background insets [left, bottom, right, top] of a table (or
+     * window) background drawable, else zeros. Insets that would
+     * invert the rect (degenerate tiny containers) fall back to
+     * zeros so the full-rect check still applies.
+     */
+    private static float[] backgroundInsets(Actor actor) {
+        if (actor instanceof com.badlogic.gdx.scenes.scene2d.ui.Table table) {
+            com.badlogic.gdx.scenes.scene2d.utils.Drawable bg = table.getBackground();
+            if (bg != null) {
+                float left = bg.getLeftWidth(), bottom = bg.getBottomHeight();
+                float right = bg.getRightWidth(), top = bg.getTopHeight();
+                if (left + right < actor.getWidth() && bottom + top < actor.getHeight()) {
+                    return new float[] {left, bottom, right, top};
+                }
+            }
+        }
+        return new float[] {0f, 0f, 0f, 0f};
     }
 
     /** Nearest ClippedGroup ancestor (scissor-clipped), or null. */
