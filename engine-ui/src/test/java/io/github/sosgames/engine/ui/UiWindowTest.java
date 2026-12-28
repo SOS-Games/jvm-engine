@@ -1,12 +1,17 @@
 package io.github.sosgames.engine.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.BaseDrawable;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
@@ -94,6 +99,58 @@ class UiWindowTest {
         frame.window().setSize(50f, 50f);
         frame.window().validate();
         assertEquals(0f, frame.body().getX(), 0.01f, "artless body at corner");
+    }
+
+    // The frame window keeps the Table childrenOnly default; the
+    // border-hit policy lives in its hit() override (FrameTable).
+    // Both frame variants share it via UiWindow.windowTable.
+    @Test
+    void frameWindowKeepsChildrenOnlyTouchable() {
+        Skin skin = UiTestSupport.testSkin();
+        Drawable panel = new StubDrawable(8f, 8f, 8f, 8f);
+        assertEquals(Touchable.childrenOnly, UiWindow.frame(skin, panel, null).window().getTouchable(),
+            "no-caption frame window touchable");
+        assertEquals(Touchable.childrenOnly,
+            UiWindow.frame(skin, panel, null, null).window().getTouchable(),
+            "caption frame window touchable");
+        assertEquals(Touchable.childrenOnly, UiWindow.windowTable(skin).getTouchable(),
+            "hand-built frame window touchable");
+    }
+
+    // Stage hits on border strips no descendant covers (left edge
+    // inside the panel ring, top edge above the body) land on the
+    // window itself, so window listeners (border resize/hover)
+    // see them; a covered interior point still hits the child, and
+    // a point outside the window hits nothing.
+    @Test
+    void stageHitReachesWindowOnUncoveredBorderStrips() {
+        Skin skin = UiTestSupport.testSkin();
+        Drawable panel = new StubDrawable(8f, 8f, 8f, 8f);
+        Drawable thin = new StubDrawable(2f, 2f, 2f, 2f);
+        UiWindow.Frame frame = UiWindow.frame(skin, panel, thin);
+        Actor child = new Actor();
+        child.setSize(40f, 40f);
+        frame.body().add(child).size(40f, 40f);
+
+        ScreenViewport viewport = new ScreenViewport();
+        viewport.setWorldSize(1280f, 720f);
+        Stage stage = new Stage(viewport, new UiTestSupport.NoOpBatch());
+        viewport.update(1280, 720, true);
+        stage.addActor(frame.window());
+        frame.window().setPosition(10f, 10f);
+        frame.window().setSize(200f, 100f);
+        frame.window().validate();
+
+        Vector2 left = frame.window().localToStageCoordinates(new Vector2(2f, 50f));
+        assertSame(frame.window(), stage.hit(left.x, left.y, true), "left border strip hits window");
+        Vector2 top = frame.window().localToStageCoordinates(new Vector2(100f, 99f));
+        assertSame(frame.window(), stage.hit(top.x, top.y, true), "top border strip hits window");
+        Vector2 centre = child.localToStageCoordinates(new Vector2(20f, 20f));
+        assertSame(child, stage.hit(centre.x, centre.y, true), "covered interior still hits child");
+        Vector2 interior = frame.window().localToStageCoordinates(new Vector2(100f, 20f));
+        assertNull(stage.hit(interior.x, interior.y, true),
+            "uncovered interior still misses (pass-through unchanged)");
+        assertNull(stage.hit(5f, 5f, true), "outside the window hits nothing");
     }
 
     @Test

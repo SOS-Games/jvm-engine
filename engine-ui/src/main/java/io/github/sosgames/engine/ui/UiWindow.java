@@ -6,6 +6,7 @@ import io.github.sosgames.engine.ui.UiScale;
 
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -61,6 +62,48 @@ public final class UiWindow {
     private UiWindow() {
     }
 
+    /**
+     * Window table for hand-built frames (screens that cannot use
+     * {@link #frame}, e.g. MapScreen): the same table {@link #frame}
+     * builds, with the border-hit policy below.
+     */
+    public static Table windowTable(Skin skin) {
+        return new FrameTable(skin);
+    }
+
+    /**
+     * Table whose {@link #hit} returns the window itself for points
+     * in the MW_Window border zones ({@link WindowChrome#zoneAt}:
+     * outer 8px edges, 14px corner reach) that no descendant
+     * covers. Upstream's skin carries Action widgets over both
+     * border rings (openmw_windows.skin.xml:466-535 @ f4bec41), but
+     * a libGDX Table defaults to childrenOnly, so an uncovered
+     * strip (the outer panel ring, the left edge) never reaches
+     * window listeners (border resize/hover attached by callers).
+     * Covered points still hit the child first (super.hit), and
+     * uncovered interior points still miss, so pass-through below
+     * the window is unchanged outside the borders.
+     */
+    private static final class FrameTable extends Table {
+        FrameTable(Skin skin) {
+            super();
+            if (skin != null) {
+                setSkin(skin);
+            }
+        }
+
+        @Override
+        public Actor hit(float x, float y, boolean touchable) {
+            Actor hit = super.hit(x, y, touchable);
+            if (hit == null && touchable && isVisible()
+                    && getTouchable() != Touchable.disabled
+                    && WindowChrome.zoneAt(x, y, getWidth(), getHeight()) != WindowChrome.Edge.NONE) {
+                return this;
+            }
+            return hit;
+        }
+    }
+
     /** A table aligned top-left, never the libGDX default center. */
     public static Table tl() {
         Table table = new Table();
@@ -104,7 +147,8 @@ public final class UiWindow {
 
     private static Frame frame(Skin skin, Drawable background, Drawable thinBorder,
                                Drawable captionBackground, boolean withCaption) {
-        Table window = new Table(skin);
+        // Border-hit policy lives in FrameTable.hit (see windowTable).
+        Table window = new FrameTable(skin);
         window.setBackground(background);
         // The window table itself must not center its block either:
         // with a bare body cell the leftover width would push the
