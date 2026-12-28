@@ -26,6 +26,10 @@ import java.util.List;
  * frame used (gray in preview mode). With geometry mode off it is a plain
  * SpriteBatch, which lets one preview launch capture a geometry
  * pass and a texture pass over the same stage ("ui shots").
+ * With overlay mode on, quads draw normally and their recorded
+ * borders stroke on top in the same frame, so any scaling drift
+ * between the geometry recording and the textured draw shows as
+ * borders sitting off the texture edges ("ui overlap").
  */
 public final class GeometryBatch extends SpriteBatch {
     private record Rect(float x, float y, float w, float h, Color color, Texture tex, boolean glyph) {
@@ -56,6 +60,7 @@ public final class GeometryBatch extends SpriteBatch {
     private SpriteBatch borderBatch;
     private Texture dot;
     private boolean geometryMode = true;
+    private boolean overlayMode;
     private final com.badlogic.gdx.math.Vector3 tmpV = new com.badlogic.gdx.math.Vector3();
     // Direct buffer: GL writes into it natively.
     private final java.nio.IntBuffer scissorBuf =
@@ -66,6 +71,17 @@ public final class GeometryBatch extends SpriteBatch {
         this.geometryMode = geometryMode;
     }
 
+    /**
+     * True: draw quads and glyphs normally AND record them, so
+     * {@link #end()} strokes their borders on top of the textured
+     * frame. Independent of geometry mode; overlay wins when both
+     * are set (draw plus record).
+     */
+    public void setOverlayMode(boolean overlayMode) {
+        this.overlayMode = overlayMode;
+    }
+
+
     @Override
     public void begin() {
         rects.clear();
@@ -74,7 +90,7 @@ public final class GeometryBatch extends SpriteBatch {
 
     @Override
     public void end() {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.end();
             return;
         }
@@ -303,18 +319,24 @@ public final class GeometryBatch extends SpriteBatch {
     // Texture-region draws: the widget/background/icon path.
     @Override
     public void draw(TextureRegion region, float x, float y) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(region, x, y);
             return;
+        }
+        if (overlayMode) {
+            super.draw(region, x, y);
         }
         record(x, y, region.getRegionWidth(), region.getRegionHeight(), region.getTexture());
     }
 
     @Override
     public void draw(TextureRegion region, float x, float y, float width, float height) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(region, x, y, width, height);
             return;
+        }
+        if (overlayMode) {
+            super.draw(region, x, y, width, height);
         }
         record(x, y, width, height, region.getTexture());
     }
@@ -322,9 +344,12 @@ public final class GeometryBatch extends SpriteBatch {
     @Override
     public void draw(TextureRegion region, float x, float y, float originX, float originY,
             float width, float height, float scaleX, float scaleY, float rotation) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(region, x, y, originX, originY, width, height, scaleX, scaleY, rotation);
             return;
+        }
+        if (overlayMode) {
+            super.draw(region, x, y, originX, originY, width, height, scaleX, scaleY, rotation);
         }
         record(x, y, width * scaleX, height * scaleY, region.getTexture());
     }
@@ -332,9 +357,12 @@ public final class GeometryBatch extends SpriteBatch {
     @Override
     public void draw(TextureRegion region, float x, float y, float originX, float originY,
             float width, float height, float scaleX, float scaleY, float rotation, boolean flipX) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(region, x, y, originX, originY, width, height, scaleX, scaleY, rotation, flipX);
             return;
+        }
+        if (overlayMode) {
+            super.draw(region, x, y, originX, originY, width, height, scaleX, scaleY, rotation, flipX);
         }
         record(x, y, width * scaleX, height * scaleY, region.getTexture());
     }
@@ -343,9 +371,12 @@ public final class GeometryBatch extends SpriteBatch {
     // translated size when the basis is axis-aligned.
     @Override
     public void draw(TextureRegion region, float x, float y, com.badlogic.gdx.math.Affine2 transform) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(region, x, y, transform);
             return;
+        }
+        if (overlayMode) {
+            super.draw(region, x, y, transform);
         }
         float w = region.getRegionWidth() * (float) Math.hypot(transform.m00, transform.m10);
         float h = region.getRegionHeight() * (float) Math.hypot(transform.m01, transform.m11);
@@ -355,18 +386,24 @@ public final class GeometryBatch extends SpriteBatch {
     // Direct texture draws (custom widgets): same treatment.
     @Override
     public void draw(Texture texture, float x, float y, float width, float height) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y, width, height);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y, width, height);
         }
         record(x, y, width, height, texture);
     }
 
     @Override
     public void draw(Texture texture, float x, float y, int width, int height, int srcX, int srcY) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y, width, height, srcX, srcY);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y, width, height, srcX, srcY);
         }
         record(x, y, width, height, texture);
     }
@@ -374,18 +411,24 @@ public final class GeometryBatch extends SpriteBatch {
     @Override
     public void draw(Texture texture, float x, float y, float originX, float originY,
             float width, float height, float scaleX, float scaleY) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y, originX, originY, width, height, scaleX, scaleY);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y, originX, originY, width, height, scaleX, scaleY);
         }
         record(x, y, width * scaleX, height * scaleY, texture);
     }
 
     @Override
     public void draw(Texture texture, float x, float y) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y);
         }
         record(x, y, texture.getWidth(), texture.getHeight(), texture);
     }
@@ -394,10 +437,14 @@ public final class GeometryBatch extends SpriteBatch {
     public void draw(Texture texture, float x, float y, float originX, float originY,
             float width, float height, float scaleX, float scaleY, float rotation,
             int srcX, int srcY, int srcWidth, int srcHeight, boolean flipX, boolean flipY) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y, originX, originY, width, height, scaleX, scaleY, rotation,
                 srcX, srcY, srcWidth, srcHeight, flipX, flipY);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y, originX, originY, width, height, scaleX, scaleY, rotation,
+                srcX, srcY, srcWidth, srcHeight, flipX, flipY);
         }
         record(x, y, width * scaleX, height * scaleY, texture);
     }
@@ -405,9 +452,12 @@ public final class GeometryBatch extends SpriteBatch {
     @Override
     public void draw(Texture texture, float x, float y, float width, float height,
             int srcX, int srcY, int srcWidth, int srcHeight, boolean flipX, boolean flipY) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, x, y, width, height, srcX, srcY, srcWidth, srcHeight, flipX, flipY);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, x, y, width, height, srcX, srcY, srcWidth, srcHeight, flipX, flipY);
         }
         record(x, y, width, height, texture);
     }
@@ -421,9 +471,12 @@ public final class GeometryBatch extends SpriteBatch {
     // (neighboring buttons, for instance).
     @Override
     public void draw(Texture texture, float[] spriteVertices, int offset, int count) {
-        if (!geometryMode) {
+        if (!geometryMode && !overlayMode) {
             super.draw(texture, spriteVertices, offset, count);
             return;
+        }
+        if (overlayMode) {
+            super.draw(texture, spriteVertices, offset, count);
         }
         if (count < 10) {
             rects.add(new Rect(0f, 0f, 0f, 0f, null, null, false));
