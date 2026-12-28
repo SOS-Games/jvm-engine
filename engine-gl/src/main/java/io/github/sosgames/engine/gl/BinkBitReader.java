@@ -76,4 +76,9 @@ public final class BinkBitReader {
     public boolean exhausted() {
         return bitCount == 0 && pos >= end;
     }
+
+    /** Bits remaining (buffered plus unread packet bytes). */
+    public int remainingBits() {
+        return (end - pos) * 8 + bitCount;
+    }
 }

@@ -139,4 +139,45 @@ public record BinkHeader(long fileSize, int frames, int largestPacket,
         System.arraycopy(data, at, out, 0, out.length);
         return out;
     }
+
+    /**
+     * Audio packet slice of frame {@code index} for {@code track}:
+     * the demuxer packet (decoded-size word plus coefficient
+     * bytes) in track order, or null when the track is silent in
+     * this frame (a bare zero size word).
+     */
+    public static byte[] audioPacket(byte[] data, BinkHeader header, int track, int index) {
+        if (track < 0 || track >= header.audioTracks()) {
+            throw new IllegalArgumentException("Bink audio track out of range: " + track);
+        }
+        FrameOffset start = frameOffset(data, header, index);
+        int end = index < header.frames()
+            ? frameOffset(data, header, index + 1).offset()
+            : data.length;
+        int at = start.offset();
+        if (at < 0 || at > end || end > data.length) {
+            throw new IllegalArgumentException("Bad Bink frame packet bounds: " + index);
+        }
+        ByteBuffer buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+        for (int t = 0; t < header.audioTracks(); t++) {
+            if (at + 4 > end) {
+                throw new IllegalArgumentException("Truncated Bink audio packet: " + index);
+            }
+            int size = buf.getInt(at);
+            at += 4;
+            if (size < 0 || at + size > end) {
+                throw new IllegalArgumentException("Bink audio packet overruns frame: " + index);
+            }
+            if (t == track) {
+                if (size == 0) {
+                    return null;
+                }
+                byte[] out = new byte[size];
+                System.arraycopy(data, at, out, 0, size);
+                return out;
+            }
+            at += size;
+        }
+        throw new IllegalArgumentException("Bink audio track out of range: " + track);
+    }
 }
