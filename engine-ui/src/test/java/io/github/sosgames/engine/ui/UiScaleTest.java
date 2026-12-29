@@ -50,6 +50,23 @@ class UiScaleTest {
     }
 
     @Test
+    void fractionalScalesSnapToIntegers() {
+        // Shrink preferred while the change stays within 25%.
+        assertEquals(1f, UiScale.guiScale(1.25f, 800, 800), 0.001f);
+        assertEquals(2f, UiScale.guiScale(2.5f, 800, 800), 0.001f);
+        assertEquals(2f, UiScale.guiScale(1.25f, 1600, 800), 0.001f);
+        // Too far down: grow to the next integer instead.
+        assertEquals(2f, UiScale.guiScale(1.9f, 800, 800), 0.001f);
+        assertEquals(3f, UiScale.guiScale(2.9f, 800, 800), 0.001f);
+        // Near-integer fractions pass through for supersampling.
+        assertEquals(1.1f, UiScale.guiScale(1.1f, 800, 800), 0.001f);
+        assertEquals(2.1f, UiScale.guiScale(2.1f, 800, 800), 0.001f);
+        // Sub-1.05 factors are untouched.
+        assertEquals(1.04f, UiScale.guiScale(1.04f, 800, 800), 0.001f);
+        assertEquals(0.75f, UiScale.guiScale(0.75f, 800, 800), 0.001f);
+    }
+
+    @Test
     void viewSizeTruncatesPerAxis() {
         assertEquals(800, UiScale.viewSize(800, 600, 1f)[0]);
         assertEquals(600, UiScale.viewSize(800, 600, 1f)[1]);

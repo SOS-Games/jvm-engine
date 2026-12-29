@@ -127,6 +127,9 @@ public final class WindowChrome {
     /** Border strip depth in px: outer 4px ring + inner ring at inset 4. */
     public static final float EDGE_ZONE = 8f;
 
+    /** Title-bar drag strip depth in px (top border + caption row). */
+    public static final float TITLE_DRAG_STRIP = 28f;
+
     /** Corner reach in px along an edge: 4px corner + 10px expanded strip. */
     public static final float CORNER_ZONE = 14f;
 
@@ -360,9 +363,18 @@ public final class WindowChrome {
                 if (button != 0 || draggingPointer >= 0) {
                     return false;
                 }
+                // Title strip only (top border/bar): interior presses
+                // belong to children (item drags, buttons, fields).
+                // x/y here are window-local; the strip is at the top.
+                if (y < window.getHeight() - TITLE_DRAG_STRIP) {
+                    return false;
+                }
                 draggingPointer = pointer;
-                grabOffsetX = x - window.getX();
-                grabOffsetY = y - window.getY();
+                // Stage coords: local coords shift as the window moves
+                // under a still pointer, which fed back into the next
+                // position and oscillated old/new positions per event.
+                grabOffsetX = event.getStageX() - window.getX();
+                grabOffsetY = event.getStageY() - window.getY();
                 startX = window.getX();
                 startY = window.getY();
                 return true;
@@ -376,8 +388,8 @@ public final class WindowChrome {
                 float vw = viewW.getAsFloat();
                 float vh = viewH.getAsFloat();
                 window.setPosition(
-                        clampX(x - grabOffsetX, window.getWidth(), vw),
-                        clampY(y - grabOffsetY, window.getHeight(), vh));
+                        clampX(event.getStageX() - grabOffsetX, window.getWidth(), vw),
+                        clampY(event.getStageY() - grabOffsetY, window.getHeight(), vh));
             }
 
             @Override

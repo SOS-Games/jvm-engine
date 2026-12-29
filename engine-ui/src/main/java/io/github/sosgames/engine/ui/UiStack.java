@@ -365,6 +365,17 @@ public final class UiStack {
         return !modal.isEmpty();
     }
 
+    /** True when the screen is on the modal stack or shown as a retained pin. */
+    public boolean isShown(UiScreen screen) {
+        if (screen == null) {
+            return false;
+        }
+        if (modal.contains(screen)) {
+            return true;
+        }
+        return retained.get(screen.name()) == screen && pinnedLayer.isVisible() && !screen.isHidden();
+    }
+
     public int depth() {
         return modal.size();
     }

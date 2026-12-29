@@ -182,6 +182,19 @@ class CharacterMotorTest {
     }
 
     @Test
+    void noGravitySlideDoesNotRatchetUpASteepFace() {
+        floor();
+        slope(30f, 0f, 35f, 90f, -40f, 40f);
+        settings.setGravityScale(0f);
+        Vector3 eye = stand(0f, 0f);
+        for (int i = 0; i < 40; i++) {
+            motor.move(eye, 12f, 0f, 0f, DT);
+            assertTrue(eye.y < settings.eyeHeight() + 20f,
+                "ratcheted up the face at y=" + eye.y + " x=" + eye.x);
+        }
+    }
+
+    @Test
     void stopsOnASlopeSteeperThanTheLimit() {
         floor();
         slope(30f, 0f, 60f, 90f, -40f, 40f);

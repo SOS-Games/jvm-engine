@@ -623,6 +623,14 @@ public final class CharacterMotor {
                     pz = slid[2];
                 }
             }
+            // No-gravity wall slide must not ratchet upward: pressing
+            // into a steep face converts horizontal input into climb
+            // along the face every frame (swimming up cliffs), since
+            // no gravity slices pull the capsule back down between
+            // steps. Caller-driven vertical motion (dy > 0) slides free.
+            if (settings.gravityScale() == 0f && dy <= 0f && fny < slope && vyMove > 0f) {
+                vyMove = 0f;
+            }
             if (vx * dx + vyMove * dy + vz * dz <= 0f) {
                 break;
             }

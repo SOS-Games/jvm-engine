@@ -37,7 +37,32 @@ public final class UiScale {
         float user = Float.isFinite(userFactor) ? Math.max(0.5f, Math.min(8f, userFactor)) : 1f;
         int ratio = windowW > 0 ? drawableW / windowW : 1;
         float combined = user * ratio;
-        return combined == 0f ? 1f : combined;
+        return combined == 0f ? 1f : snapToInteger(combined);
+    }
+
+    /**
+     * Snap a fractional combined scale to an integer when the size
+     * change stays modest (shrink preferred, at most 25%). Bitmap
+     * font atlases and icons are authored at 1x texels; at an integer
+     * scale every texel lands on whole pixels (see the supersampled
+     * stage draw in the game), while fractional scales magnify them
+     * unevenly (nearest shimmer) or softly (linear). Near-integer
+     * factors (fraction under 0.2) pass through for supersampling.
+     */
+    public static float snapToInteger(float combined) {
+        if (combined < 1.05f) {
+            return combined;
+        }
+        float fl = (float) Math.floor(combined);
+        float frac = combined - fl;
+        if (frac < 0.2f) {
+            return combined;
+        }
+        float down = Math.max(1f, fl);
+        if (down / combined >= 0.75f) {
+            return down;
+        }
+        return fl + 1f;
     }
 
     /**
