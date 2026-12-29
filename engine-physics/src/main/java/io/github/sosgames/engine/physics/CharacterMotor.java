@@ -42,6 +42,13 @@ public final class CharacterMotor {
     private float lastVy;
     private float lastVz;
     private float vy;
+    // Latched while the caller drives vertical motion upward (dy > 0:
+    // a jump). Suppresses the step-down floor snap on the way back
+    // down: a jump apex can sit inside step-down tolerance of the
+    // floor, and snapping there teleports the character to the ground
+    // the frame the caller stops adding upward motion. Cleared on
+    // landing (either snap path); inert while gravity is off.
+    private boolean dyAirborne;
 
     public CharacterMotor(CharacterSettings settings) {
         if (settings == null) {
@@ -244,13 +251,17 @@ public final class CharacterMotor {
             feet = slid[1];
             z = slid[2];
         }
+        if (dy > 0f) {
+            dyAirborne = true;
+        }
         sweepDown(x, feet + 2f, z, settings.stepDown() + 4f);
         boolean floorHere = best.ok && best.walkable && best.y <= feet + 2f
             && feet - best.y <= settings.stepDown();
-        if (floorHere && dy <= 0f) {
+        if (floorHere && dy <= 0f && !(dyAirborne && settings.gravityScale() > 0f)) {
             feet = best.y + settings.groundOffset();
             onGround = true;
             vy = 0f;
+            dyAirborne = false;
         } else {
             onGround = false;
             if (dy <= 0f && settings.gravityScale() > 0f) {
@@ -276,6 +287,7 @@ public final class CharacterMotor {
                         feet = best.y + settings.groundOffset();
                         onGround = true;
                         vy = 0f;
+                        dyAirborne = false;
                         break;
                     }
                 }

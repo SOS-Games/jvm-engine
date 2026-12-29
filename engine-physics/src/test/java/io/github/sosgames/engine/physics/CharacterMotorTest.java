@@ -57,6 +57,36 @@ class CharacterMotorTest {
     }
 
     @Test
+    void jumpApexInsideStepDownFallsGradually() {
+        floor();
+        Vector3 eye = stand(0f, 0f);
+        motor.move(eye, 0f, 0f, 0f, DT);
+        float vel = 273f;
+        float apexFeet = 0f;
+        float prevFeet = eye.y - settings.eyeHeight();
+        float worstDrop = 0f;
+        for (int i = 0; i < 120; i++) {
+            float dy = 0f;
+            if (vel > 0f) {
+                dy = vel * DT;
+                vel -= 627f * DT;
+                if (vel < 0f) {
+                    vel = 0f;
+                }
+            }
+            motor.move(eye, 0f, dy, 0f, DT);
+            float feet = eye.y - settings.eyeHeight();
+            apexFeet = Math.max(apexFeet, feet);
+            worstDrop = Math.max(worstDrop, prevFeet - feet);
+            prevFeet = feet;
+        }
+        assertTrue(apexFeet > 40f, "jump did not rise, apex feet=" + apexFeet);
+        assertTrue(worstDrop < 20f, "feet teleported on fall, worst drop=" + worstDrop);
+        assertTrue(motor.onGround(), "did not land, feet=" + prevFeet);
+        assertTrue(Math.abs(prevFeet) < 4f, "landed off floor, feet=" + prevFeet);
+    }
+
+    @Test
     void largeStepDoesNotTunnelAThinWall() {
         floor();
         wall(40f);
